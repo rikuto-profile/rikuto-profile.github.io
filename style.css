@@ -123,42 +123,46 @@ h2{font-size:43px;line-height:1.2;padding-bottom:12px}
 
 @media (min-width:760px){
   :root{--edge:40px;--nut:78px}
-  .hero{padding-top:60px}
+  .in{max-width:1080px}
+  .hero{padding-top:46px}
   .who{padding-right:216px;min-height:234px}
-  .who h1{font-size:clamp(76px,10.4vw,132px);line-height:1.1}
-  .kana{font-size:16px;margin-top:12px}
-  .of{margin-top:26px;font-size:18px;max-width:25em}
+  .who h1{font-size:clamp(52px,6.4vw,68px)}
+  .kana{font-size:16px;margin-top:8px}
+  .of{margin-top:18px;font-size:clamp(16px,2.86vw - 7.5px,24px);line-height:1.66;width:fit-content;max-width:21em}
+  .of .icon{width:.86em;height:.86em}
   .photo{float:none;position:absolute;right:0;top:0;margin:0;width:176px;height:234px;font-size:15px}
-  .photo.frame{padding:0 24px}
-  .hero>.in>.rule{margin-top:34px}
-  .motto{font-size:clamp(34px,4.3vw,54px);line-height:1.5;margin-top:44px}
-  .ways{grid-template-columns:7fr 5fr;gap:28px;margin-top:104px}
-  .way{padding:26px 30px 22px;min-height:236px}
-  .way b{font-size:30px}
-  .way .big{font-size:clamp(23px,2.3vw,28px)}
-  .part{padding-top:210px;scroll-margin-top:-120px}
-  h2{font-size:clamp(76px,8.4vw,108px);line-height:1.1;padding-bottom:20px}
-  .big.lead{font-size:clamp(38px,4.7vw,60px);line-height:1.42;margin-top:52px}
-  .two{display:grid;grid-template-columns:7fr 5fr;gap:0 9%;margin-top:20px}
-  .row{padding-top:74px}
-  .row h3{font-size:21px}
-  .want li{font-size:27px;line-height:1.85}
-  .lampside{align-self:end;margin-top:74px}
+  .photo.frame{padding:0 20px}
+  .hero>.in>.rule{margin-top:36px}
+  .motto{font-size:34px;line-height:1.6;margin-top:36px}
+  .ways{grid-template-columns:1fr 1fr;gap:32px;margin-top:92px}
+  .way{padding:24px 28px 18px;min-height:216px}
+  .way b{font-size:26px}
+  .part{padding-top:150px;scroll-margin-top:-70px}
+  h2{font-size:46px;padding-bottom:16px}
+  .big.lead{font-size:30px;margin-top:34px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:0 8%}
+  .row{padding-top:48px}
+  .row h3{font-size:20px}
+  .want li{font-size:22px;line-height:1.9}
+  .lampside{align-self:end;margin-top:40px}
   .akari{width:216px}
-  .lamp{padding:30px 32px 34px}
-  .first{display:grid;grid-template-columns:7fr 5fr;gap:0 44px;align-items:end;margin-top:64px}
-  .first h3{font-size:30px;line-height:1.45;margin-top:0}
+  .lamp{padding:26px 28px 28px}
+  .first{display:grid;grid-template-columns:7fr 5fr;gap:0 40px;align-items:center;margin-top:52px}
+  .first h3{font-size:26px;margin-top:0}
   .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 44px}
-  .cols .work{margin-top:148px}
+  .cols .work{margin-top:96px}
   .cols .robo+.work{margin-top:0}
-  .work h3{font-size:25px}
-  .robo{width:210px;margin:96px 40px -4px auto}
-  .shop{display:grid;grid-template-columns:5fr 7fr;gap:0 7%;margin-top:40px}
-  .pair{width:206px;margin:24px auto -4px}
+  .robo{width:210px;margin:72px 40px -4px auto}
+  .shop{display:grid;grid-template-columns:5fr 7fr;gap:0 7%;margin-top:28px}
+  .pair{width:206px;margin:20px auto -4px}
   .told{padding-top:22px}
-  .end{padding-top:270px}
-  .git{width:104px;bottom:calc(100% - 270px - 1px)}
+  .end{padding-top:230px}
+  .git{width:104px;right:max(var(--edge),calc(50% - 490px));bottom:calc(100% - 230px - 1px)}
   .links{flex-direction:row;align-items:center;gap:0 40px}
+}
+@media (min-width:760px) and (max-width:900px){
+  .who{padding-right:176px;min-height:187px}
+  .photo{width:140px;height:187px}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}

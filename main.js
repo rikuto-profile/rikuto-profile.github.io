@@ -180,9 +180,13 @@
   const say = (words, x, y, ms = 4600) => {
     box.classList.remove('beside'); box.style.maxWidth = '';
     box.innerHTML = phrases(words);
-    const w = box.offsetWidth, h = box.offsetHeight, photo = $('.photo')?.getBoundingClientRect(), left = paper.getBoundingClientRect(), high = y - h - 14;
+    const photo = $('.photo')?.getBoundingClientRect(), of = $('.of')?.getBoundingClientRect(), left = paper.getBoundingClientRect();
+    const gap = wide >= 760 && photo && of && y < Math.max(photo.bottom, of.bottom) - left.top + 40 ? [of.right - left.left + 12, photo.left - left.left - 14] : null;
+    if (gap && gap[1] - gap[0] < 250) box.style.maxWidth = `${Math.max(180, gap[1] - gap[0]).toFixed(0)}px`;
+    const w = box.offsetWidth, h = box.offsetHeight, high = y - h - 14;
     let X = cap(x - w * (x > wide * .6 ? .72 : .3), 14, Math.max(14, wide - w - 14));
     if (photo && high < photo.bottom - left.top + 8 && X + w > photo.left - left.left - 14) X = Math.max(14, Math.min(X, photo.left - left.left - 14 - w));
+    if (gap && high < of.bottom - left.top + 4) X = Math.max(X, Math.min(gap[0], wide - w - 14));
     box.style.transform = `translate(${X.toFixed(0)}px,${(y - h - 14).toFixed(0)}px)`; box.style.setProperty('--tail', `${cap(x - X, 22, w - 22).toFixed(0)}px`);
     box.classList.add('up'); clearTimeout(shut); shut = setTimeout(hush, ms);
   };
@@ -190,7 +194,7 @@
   const nutsSay = (words, ms) => {
     say(words, N.x, N.at.y - N.size * [1.24, 1.42, 1.62, 1.7][N.stage], ms);
     const room = N.x - N.size * .62 - 24, beside = wide < 760 && room > 200;
-    box.classList.toggle('beside', beside); box.style.maxWidth = beside ? `${Math.min(250, room)}px` : '';
+    box.classList.toggle('beside', beside); if (beside) box.style.maxWidth = `${Math.min(250, room)}px`;
     if (beside) box.style.transform = `translate(${Math.max(10, N.x - N.size * .62 - 12 - box.offsetWidth).toFixed(0)}px,${(N.at.y - box.offsetHeight - 6).toFixed(0)}px)`;
   };
   const hello = () => nutsSay(W.nuts[memo.get('met') ? 'again' : 'hello'].join(lang === 'en' ? ' |' : '|'), 5200);
