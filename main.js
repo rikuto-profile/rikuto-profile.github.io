@@ -165,8 +165,9 @@
   const say = (words, x, y, ms = 4600) => {
     box.classList.remove('beside'); box.style.maxWidth = '';
     box.innerHTML = phrases(words);
-    const w = box.offsetWidth, h = box.offsetHeight;
-    const X = cap(x - w * (x > wide * .6 ? .72 : .3), 14, Math.max(14, wide - w - 14));
+    const w = box.offsetWidth, h = box.offsetHeight, photo = $('.photo')?.getBoundingClientRect(), left = paper.getBoundingClientRect(), high = y - h - 14;
+    let X = cap(x - w * (x > wide * .6 ? .72 : .3), 14, Math.max(14, wide - w - 14));
+    if (photo && high < photo.bottom - left.top + 8 && X + w > photo.left - left.left - 14) X = Math.max(14, Math.min(X, photo.left - left.left - 14 - w));
     box.style.transform = `translate(${X.toFixed(0)}px,${(y - h - 14).toFixed(0)}px)`; box.style.setProperty('--tail', `${cap(x - X, 22, w - 22).toFixed(0)}px`);
     box.classList.add('up'); clearTimeout(shut); shut = setTimeout(hush, ms);
   };
