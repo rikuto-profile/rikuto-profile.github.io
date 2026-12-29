@@ -109,37 +109,52 @@
     }).filter((s) => s.line && s.line.w).sort((p, q) => p.y - q.y);
     if (N.at) { const same = spots.find((s) => s.el === N.at.el); if (same) { N.at = same; if (!N.hop) { N.x = cap(N.x, Math.min(same.a, same.z), Math.max(same.a, same.z)); N.y = same.y; } } else N.at = null; }
   };
+  const S = { y: scrollY, t: 0, v: 0, way: 1, turn: 0, calm: 0 };
+  const feel = (t) => {
+    const ms = t - S.t, d = scrollY - S.y; S.t = t; S.y = scrollY;
+    if (ms <= 0) return;
+    S.v += ((ms < 120 ? cap(d / ms, -6, 6) : 0) - S.v) * (1 - Math.exp(-ms / 90)); if (Math.abs(S.v) < .004) S.v = 0;
+    S.turn = d * S.way < 0 ? S.turn + Math.abs(d) : d ? 0 : S.turn; if (S.turn > 24) { S.way = -S.way; S.turn = 0; }
+  };
+  const tall = () => N.size * [1.26, 1.44, 1.64, 1.72][N.stage];
+  const view = () => { const top = -paper.getBoundingClientRect().top; return { top, high: top + 62 + tall(), low: top + innerHeight - 4 }; };
   const choose = () => {
-    const top = -paper.getBoundingClientRect().top, H = innerHeight, far = Math.max(1, root.scrollHeight - H), near = cap((scrollY - far + H * .6) / (H * .6), 0, 1);
-    const line = top + H * (.62 + .36 * near), tall = N.size * 1.26 + 62;
+    const H = innerHeight, { top, high, low } = view(), far = Math.max(1, root.scrollHeight - H), near = cap((scrollY - far + H * .6) / (H * .6), 0, 1);
+    const base = top + H * (.62 + .36 * near), calm = now() < S.calm, lead = still.matches || calm ? 0 : cap(S.v * 460, -H * .42, H * .42), line = base + lead;
     if (N.first && scrollY < 24 && spots[0]) return { s: spots[0], x: spots[0].a };
     N.first = false;
-    if (lure) { const s = spots.find((p) => p.el === lure); if (s && s.y > top + tall && s.y < top + H)return { s, x: (s.a + s.z) / 2 }; }
-    const open = spots.filter((s) => s.y > top + tall && s.y < top + H - 4), s = open.filter((p) => p.y <= line).pop() || open[0] || spots.filter((p) => p.y <= line).pop() || spots[0];
+    if (lure) { const s = spots.find((p) => p.el === lure); if (s && s.y > high && s.y < top + H) return { s, x: (s.a + s.z) / 2 }; }
+    const from = high + (lead > 0 ? lead : lead * .15), to = low + (lead < 0 ? lead : lead * .15), open = spots.filter((s) => s.y > from && s.y < to);
+    let s = open.filter((p) => p.y <= line).pop() || open[0] || (!calm && N.at && N.at.y > high && N.at.y < low ? N.at : null) || (S.way > 0 ? spots.find((p) => p.y > from) : spots.filter((p) => p.y < to).pop()) || spots.filter((p) => p.y <= base).pop() || spots[0];
     if (!s) return null;
-    const next = spots[spots.indexOf(s) + 1], q = next ? cap((line - s.y) / Math.max(1, next.y - s.y), 0, 1) : 1;
+    const slack = S.v ? H * .4 : 0;
+    if (!calm && N.at && s !== N.at && N.at.y > high - (S.way < 0 ? slack : 0) && N.at.y < low + (S.way > 0 ? slack : 0) && (spots.indexOf(s) - spots.indexOf(N.at)) * S.way < 0) s = N.at;
+    const next = spots[spots.indexOf(s) + 1], q = next ? cap((base - s.y) / Math.max(1, next.y - s.y), 0, 1) : 1;
     return { s, x: s.a + (s.z - s.a) * q };
   };
   const place = () => { const k = N.size / 670; N.el.style.transform = `translate(${(N.x - N.size / 2).toFixed(1)}px,${(N.y - 814 * k).toFixed(1)}px)`; };
   const land = (s, t) => { if (s.line && !still.matches) { s.line.bend = { x: N.x - s.left, a: 7, t }; wake(900); } };
 
   const move = (dt, t) => {
+    feel(t);
     const to = choose();
     if (!to) return false;
     if (to.s !== N.at) {
       const first = !N.at; N.at = to.s; hush();
       if (still.matches || first) { N.x = to.x; N.y = to.s.y; N.hop = null; if (first && !still.matches && scrollY < 40) { N.y = -40; N.hop = { x: to.x, y: -40, X: to.x, q: 0, T: 620, up: 0 }; } } else {
         const gap = Math.hypot(to.x - N.x, to.s.y - N.y);
-        N.hop = { x: N.x, y: N.y, X: to.x, q: 0, T: cap(400 + gap * .5, 430, 860), up: 44 + Math.min(70, Math.abs(to.x - N.x) * .12) };
+        N.hop = { x: N.x, y: N.y, X: to.x, q: 0, T: cap((400 + gap * .5) / (1 + Math.abs(S.v) * .6), 300, 860), up: (44 + Math.min(70, Math.abs(to.x - N.x) * .12)) / (1 + Math.abs(S.v) * 2), out: N.y < view().high - tall() * .5 };
       }
     }
     let aim = 0, go = false;
     if (N.hop) {
       const h = N.hop, Y = N.at.y; h.q = Math.min(1, h.q + dt / h.T);
-      const q = h.q, c = Math.min(h.y, Y) - h.up * 2;
-      N.x = h.x + (h.X - h.x) * q; N.y = (1 - q) * (1 - q) * h.y + 2 * q * (1 - q) * c + q * q * Y;
+      const q = h.q, { high, low } = view(), roof = high - (h.out ? tall() * 1.1 * Math.max(0, 1 - q * 3) : 0);
+      const from = h.T === 620 && h.y === -40 ? h.y : cap(h.y, roof, Math.max(roof, low)), c = Math.min(from, Y) - h.up * 2;
+      N.x = h.x + (h.X - h.x) * q; N.y = (1 - q) * (1 - q) * from + 2 * q * (1 - q) * c + q * q * Y;
+      if (from !== -40) N.y = cap(N.y, roof, Math.max(roof, low));
       aim = cap((h.X - h.x) * .4, -34, 34); N.legs = 0; go = true;
-      if (q === 1) { N.hop = null; land(N.at, t); if (N.greet) { N.greet = false; hello(); } }
+      if (q === 1 && Math.abs(N.y - Y) < 1.5) { N.hop = null; land(N.at, t); if (N.greet) { N.greet = false; hello(); } }
     } else {
       const dx = to.x - N.x, sink = N.at.line ? sag(N.at.line, N.x - N.at.left, t) : 0;
       if (Math.abs(dx) > 1.5 && !still.matches) { const v = cap(Math.abs(dx) * 5, 24, 210) * dt / 1000; N.x += Math.sign(dx) * Math.min(v, Math.abs(dx)); N.step += v / N.size * 9; N.legs = 1; aim = Math.sign(dx) * 32; go = true; if (Math.abs(dx) > 90) hush(); } else { if (still.matches) N.x = to.x; N.legs = 0; }
@@ -250,7 +265,7 @@
 
   // ───── 場所へ行く。#research、英語は #en-research
   const read = () => { const h = decodeURIComponent(location.hash.slice(1)); return h === 'en' || h.startsWith('en-') ? ['en', h.slice(3) || 'top'] : ['ja', h || 'top']; };
-  const visit = (name, smooth) => { const el = document.getElementById(name); if (el && el.matches('section')) el.scrollIntoView({ behavior: smooth && !still.matches ? 'smooth' : 'auto', block: 'start' }); };
+  const visit = (name, smooth) => { const el = document.getElementById(name); if (el && el.matches('section')) { S.calm = now() + 1500; el.scrollIntoView({ behavior: smooth && !still.matches ? 'smooth' : 'auto', block: 'start' }); } };
   const note = (hash, way = 'pushState') => { try { history[way](null, '', hash); } catch { } };
   document.addEventListener('click', (e) => { const a = e.target.closest('[data-to]'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); note(address(a.dataset.to)); visit(a.dataset.to, true); if (a.dataset.to !== 'top') { const h = $(`#${a.dataset.to} h2`); h.tabIndex = -1; h.focus({ preventScroll: true }); } });
   $('#lang').addEventListener('click', () => { const y = scrollY / root.scrollHeight; spell(lang === 'ja' ? 'en' : 'ja'); memo.set('lang', lang); note(address(read()[1]), 'replaceState'); hush(); measure(); scrollTo({ top: y * root.scrollHeight, behavior: 'auto' }); wake(); });
