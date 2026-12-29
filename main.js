@@ -1,0 +1,292 @@
+(() => {
+  const $ = (q, at = document) => at.querySelector(q), $$ = (q, at = document) => [...at.querySelectorAll(q)];
+  const root = document.documentElement, paper = $('#page'), D = Math.PI / 180;
+  const still = matchMedia('(prefers-reduced-motion: reduce)'), touch = matchMedia('(hover: none)');
+  const cap = (v, a, b) => Math.max(a, Math.min(b, v)), now = () => performance.now();
+  root.dataset.js = '';
+
+  // ───── 覚えておくこと（この機械の中だけ）
+  const memo = {
+    get: (k) => { try { return localStorage.getItem(`walk-${k}`) || ''; } catch { return ''; } },
+    set: (k, v) => { try { localStorage.setItem(`walk-${k}`, v); } catch { } },
+  };
+
+  // ───── 音。押したときだけ、ポコっと鳴る
+  let loud = memo.get('sound') !== 'off', ear = null;
+  const pop = (top = 620) => {
+    const Audio = window.AudioContext || window.webkitAudioContext;
+    if (!loud || !Audio) return;
+    try {
+      const c = (ear ??= new Audio());
+      if (c.state === 'suspended') c.resume();
+      const t = c.currentTime + .01, o = c.createOscillator(), g = c.createGain();
+      o.frequency.setValueAtTime(top * .55, t); o.frequency.exponentialRampToValueAtTime(top, t + .035); o.frequency.exponentialRampToValueAtTime(top * .42, t + .12);
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.12, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .15);
+      o.connect(g).connect(c.destination); o.start(t); o.stop(t + .17);
+    } catch { }
+  };
+
+  // ───── 作品の絵と、札
+  for (const el of $$('[data-thing]')) { const t = THINGS[el.dataset.thing]; el.insertAdjacentHTML('afterbegin', `<svg viewBox="${t.box}" aria-hidden="true">${t.svg}</svg>`); }
+
+  // ───── 手で引いたような線。乗ると少したわみ、カーソルを合わせると少しゆれる
+  const noise = (n) => { let s = n * 7919 + 17; return () => (s = s * 16807 % 2147483647) / 2147483647 - .5; };
+  const lines = $$('.rule,.frame').map((el, i) => {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    svg.setAttribute('class', 'line'); svg.setAttribute('aria-hidden', 'true'); path.setAttribute('pathLength', '1'); svg.append(path); el.prepend(svg);
+    return { el, svg, path, i, box: el.classList.contains('frame'), w: 0, h: 0, bend: null, boil: 0, seed: i + 1 };
+  });
+  const sag = (l, x, t) => { if (!l.bend) return 0; const q = (t - l.bend.t) / 1000; return l.bend.a * Math.exp(-5.5 * q) * Math.cos(19 * q) * Math.exp(-(((x - l.bend.x) / 120) ** 2)); };
+  const side = (r, x0, y0, x1, y1, first, push) => {
+    const far = Math.hypot(x1 - x0, y1 - y0), n = Math.max(2, Math.round(far / 46)), ux = (x1 - x0) / far, uy = (y1 - y0) / far, p = [];
+    for (let i = 0; i <= n; i++) { const e = i && i < n ? r() * 1.7 : r() * 1, x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; p.push([x - uy * e, y + ux * e + (push ? push(x) : 0)]); }
+    let d = `${first ? 'M' : 'L'}${p[0][0].toFixed(1)} ${p[0][1].toFixed(1)}`;
+    for (let i = 1; i < n; i++) d += `Q${p[i][0].toFixed(1)} ${p[i][1].toFixed(1)} ${((p[i][0] + p[i + 1][0]) / 2).toFixed(1)} ${((p[i][1] + p[i + 1][1]) / 2).toFixed(1)}`;
+    return d + `L${p[n][0].toFixed(1)} ${p[n][1].toFixed(1)}`;
+  };
+  const ink = (l, t = 0) => {
+    const r = noise(l.seed), push = l.bend ? (x) => sag(l, x, t) : null;
+    l.path.setAttribute('d', l.box ? side(r, 0, 0, l.w, 0, true, push) + side(r, l.w, 0, l.w, l.h) + side(r, l.w, l.h, 0, l.h) + side(r, 0, l.h, 0, 0) + 'Z' : side(r, 0, 8, l.w, 8, true, push));
+  };
+  const lineOf = new Map(lines.map((l) => [l.el, l]));
+  const shiver = (el) => { if (still.matches) return; for (const l of [lineOf.get(el), ...$$('.rule,.frame', el).map((x) => lineOf.get(x))]) if (l) l.boil = now() + 420; wake(500); };
+
+  // ───── ことば。日本語と英語
+  let lang = 'ja', W = WORDS.ja;
+  const phrases = (s) => s.split('|').map((x) => `<span class="phrase">${x.trim()}</span>${/ $/.test(x) ? ' ' : ''}`).join('');
+  const page = (k) => (W.page[k] ?? '').replace('{stage}', W.stage).replace('{Stage}', W.stage[0].toUpperCase() + W.stage.slice(1));
+  const address = (name) => `#${lang === 'en' ? (name === 'top' ? 'en' : `en-${name}`) : name}`;
+  const safe = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const label = () => {
+    const dark = root.dataset.room === 'dark';
+    $('#room span').textContent = page(dark ? 'light' : 'dark'); $('#sound span').textContent = page(loud ? 'mute' : 'sound');
+    $('#sound').classList.toggle('off', !loud); $('#lang').textContent = page('other'); $('#lang').lang = lang === 'ja' ? 'en' : 'ja';
+    $('meta[name=theme-color]').content = dark ? '#181a21' : '#f3f3f3';
+  };
+  const spell = (to) => {
+    lang = to; W = WORDS[to]; root.lang = to; document.title = page('title');
+    for (const el of $$('[data-t]')) el.innerHTML = page(el.dataset.t);
+    for (const el of $$('[data-label]')) el.setAttribute('aria-label', page(el.dataset.label).replace(/<[^>]*>/g, ''));
+    for (const el of $$('[data-to]')) el.setAttribute('href', address(el.dataset.to));
+    $('#papers').innerHTML = WORDS.papers.length ? WORDS.papers.map((p) => `<span>${safe(p.authors)}${lang === 'ja' ? '「' : ' “'}${/^https?:/.test(p.link || '') ? `<a href="${safe(p.link)}" target="_blank" rel="noopener">${safe(p.title)}</a>` : safe(p.title)}${lang === 'ja' ? '」' : '” '}${safe(p.venue)}, ${safe(p.year)}</span>`).join('<br>') : page('noPapers');
+    label();
+  };
+
+  // ───── 待っている3人。カーソルのほうを向き、呼ばれると答える
+  const CAST = {
+    akari: { turn: 26, eye: .38, look: -14, draw: (a, p, w) => TURN.akari({ yaw: a.yaw * D, pitch: a.pitch * D, shut: a.shut, bob: w * 2 + p * 4, glow: -1 + 1.5 * a.warm + p * .4 }) },
+    robo: { turn: 34, eye: .4, look: -24, draw: (a, p) => TURN.robo({ yaw: a.yaw * D, pitch: a.pitch * D - p * .2, roll: -a.yaw * D * .1, shut: a.shut }) },
+    pair: { turn: 25, eye: .3, look: 18, draw: (a, p, w) => TURN.hato({ yaw: a.yaw * D, pitch: a.pitch * D * .4, shut: a.shut, letter: { shut: a.shut2, wave: w * .05 - (p * .5 + a.warm * .28) } }) },
+  };
+  const cast = $$('.cast').map((el, i) => {
+    const kind = el.dataset.who, me = CAST[kind];
+    el.innerHTML = `<svg viewBox="${TURN.BOX[kind]}" aria-hidden="true"></svg>`;
+    return { el, kind, me, i, svg: el.firstChild, yaw: me.look, pitch: 0, warm: 0, on: false, seen: false, hit: -1e9, shut: false, shut2: false, drawn: '' };
+  });
+  const who = (kind) => cast.find((a) => a.kind === kind);
+  const show = (a, t) => {
+    const q = (t - a.hit) / 640, p = q > 0 && q < 1 ? Math.sin(Math.PI * q) : 0, w = still.matches ? 0 : Math.sin(t / 900 + a.i);
+    const key = [a.yaw, a.pitch, a.warm * 30, p * 30, a.kind === 'robo' ? 0 : w * 3].map((v) => v.toFixed(1)).join() + a.shut + a.shut2;
+    if (key !== a.drawn) { a.drawn = key; a.svg.innerHTML = a.me.draw(a, p, w); }
+  };
+
+  // ───── 案内役の種。ページの線と枠が足場
+  const N = { el: $('#nuts'), x: 0, y: 0, yaw: 0, size: 78, at: null, hop: null, step: 0, legs: 0, stage: 0, shut: false, hit: -1e9, drawn: '', ready: false };
+  N.el.innerHTML = `<svg viewBox="${TURN.BOX.nuts}" aria-hidden="true"></svg>`; N.svg = N.el.firstChild;
+  let spots = [], lure = null, gaze = null, gazed = 0, frame = 0, busy = 0, last = 0, wide = 0;
+  const seen = new Set(), goal = $('.end .rule');
+  let told = false;
+
+  const measure = () => {
+    const b = paper.getBoundingClientRect(); wide = b.width;
+    for (const l of lines) { const r = l.el.getBoundingClientRect(); if (Math.abs(r.width - l.w) > .5 || Math.abs(r.height - l.h) > .5) { l.w = r.width; l.h = r.height; if (l.w) ink(l); l.path.style.setProperty('--d', (7 / Math.max(60, 2 * (l.w + l.h))).toFixed(4)); } }
+    N.size = N.el.getBoundingClientRect().width || 78;
+    spots = $$('[data-perch]').filter((el) => !el.hasAttribute(innerWidth < 760 ? 'data-wide' : 'data-narrow')).map((el) => {
+      const r = el.getBoundingClientRect(), [a, z] = el.dataset.perch.split(' ').map(Number), half = N.size * .62;
+      const word = /^H[23]$/.test(el.previousElementSibling?.tagName) && $('span', el.previousElementSibling), low = word ? word.getBoundingClientRect().right - b.left + half + 6 : half;
+      const x = (q) => cap(Math.max(low, r.left - b.left + r.width * q), half, wide - half * .9);
+      return { el, line: lineOf.get(el), left: r.left - b.left, y: r.top - b.top, a: x(a), z: x(z) };
+    }).filter((s) => s.line && s.line.w).sort((p, q) => p.y - q.y);
+    if (N.at) { const same = spots.find((s) => s.el === N.at.el); if (same) { N.at = same; if (!N.hop) { N.x = cap(N.x, Math.min(same.a, same.z), Math.max(same.a, same.z)); N.y = same.y; } } else N.at = null; }
+  };
+  const choose = () => {
+    const top = -paper.getBoundingClientRect().top, H = innerHeight, far = Math.max(1, root.scrollHeight - H), near = cap((scrollY - far + H * .6) / (H * .6), 0, 1);
+    const line = top + H * (.62 + .36 * near), tall = N.size * 1.26 + 62;
+    if (N.first && scrollY < 24 && spots[0]) return { s: spots[0], x: spots[0].a };
+    N.first = false;
+    if (lure) { const s = spots.find((p) => p.el === lure); if (s && s.y > top + tall && s.y < top + H)return { s, x: (s.a + s.z) / 2 }; }
+    const open = spots.filter((s) => s.y > top + tall && s.y < top + H - 4), s = open.filter((p) => p.y <= line).pop() || open[0] || spots.filter((p) => p.y <= line).pop() || spots[0];
+    if (!s) return null;
+    const next = spots[spots.indexOf(s) + 1], q = next ? cap((line - s.y) / Math.max(1, next.y - s.y), 0, 1) : 1;
+    return { s, x: s.a + (s.z - s.a) * q };
+  };
+  const place = () => { const k = N.size / 670; N.el.style.transform = `translate(${(N.x - N.size / 2).toFixed(1)}px,${(N.y - 814 * k).toFixed(1)}px)`; };
+  const land = (s, t) => { if (s.line && !still.matches) { s.line.bend = { x: N.x - s.left, a: 7, t }; wake(900); } };
+
+  const move = (dt, t) => {
+    const to = choose();
+    if (!to) return false;
+    if (to.s !== N.at) {
+      const first = !N.at; N.at = to.s; hush();
+      if (still.matches || first) { N.x = to.x; N.y = to.s.y; N.hop = null; if (first && !still.matches && scrollY < 40) { N.y = -40; N.hop = { x: to.x, y: -40, X: to.x, q: 0, T: 620, up: 0 }; } } else {
+        const gap = Math.hypot(to.x - N.x, to.s.y - N.y);
+        N.hop = { x: N.x, y: N.y, X: to.x, q: 0, T: cap(400 + gap * .5, 430, 860), up: 44 + Math.min(70, Math.abs(to.x - N.x) * .12) };
+      }
+    }
+    let aim = 0, go = false;
+    if (N.hop) {
+      const h = N.hop, Y = N.at.y; h.q = Math.min(1, h.q + dt / h.T);
+      const q = h.q, c = Math.min(h.y, Y) - h.up * 2;
+      N.x = h.x + (h.X - h.x) * q; N.y = (1 - q) * (1 - q) * h.y + 2 * q * (1 - q) * c + q * q * Y;
+      aim = cap((h.X - h.x) * .4, -34, 34); N.legs = 0; go = true;
+      if (q === 1) { N.hop = null; land(N.at, t); if (N.greet) { N.greet = false; hello(); } }
+    } else {
+      const dx = to.x - N.x, sink = N.at.line ? sag(N.at.line, N.x - N.at.left, t) : 0;
+      if (Math.abs(dx) > 1.5 && !still.matches) { const v = cap(Math.abs(dx) * 5, 24, 210) * dt / 1000; N.x += Math.sign(dx) * Math.min(v, Math.abs(dx)); N.step += v / N.size * 9; N.legs = 1; aim = Math.sign(dx) * 32; go = true; if (Math.abs(dx) > 90) hush(); } else { if (still.matches) N.x = to.x; N.legs = 0; }
+      N.y = N.at.y + sink;
+      if (N.stage === 3 && !told && N.at.el === goal && t - N.hit > 500) { told = true; nutsSay(W.nuts.bloom, 6500); }
+    }
+    if (!go) { const b = paper.getBoundingClientRect(); aim = gaze ? cap((gaze[0] - b.left - N.x) / 9, -30, 30) : 0; }
+    N.yaw += (aim - N.yaw) * (1 - Math.exp(-dt / 130));
+    place();
+    return go || Math.abs(aim - N.yaw) > .6;
+  };
+  const showNuts = (t) => {
+    const q = (t - N.hit) / 560, p = q > 0 && q < 1 ? Math.sin(Math.PI * q) : 0, up = N.hop ? Math.sin(Math.PI * N.hop.q) : 0, walk = N.legs ? Math.sin(N.step * 2) : 0;
+    const key = [N.yaw, p * 20, up * 20, walk * 9, N.stage].map((v) => v.toFixed(0)).join() + N.shut;
+    if (key === N.drawn) return;
+    N.drawn = key;
+    N.svg.innerHTML = `<g transform="translate(0 ${(-120 * p - Math.abs(walk) * 16).toFixed(1)}) rotate(${(walk * 3).toFixed(1)} 0 1254)">${TURN.nuts({ yaw: N.yaw * D, mouth: true, shut: N.shut, step: walk * .5, right: -(p + up) * .4 + walk * .14, left: (p + up) * .5 + walk * .14, top: GROW[N.stage] })}</g>`;
+  };
+
+  // ───── ひとことの吹き出し。はじめと、押したときだけ
+  const box = $('#say'); let shut = 0;
+  const hush = () => { clearTimeout(shut); box.classList.remove('up'); };
+  const say = (words, x, y, ms = 4600) => {
+    box.classList.remove('beside'); box.style.maxWidth = '';
+    box.innerHTML = phrases(words);
+    const w = box.offsetWidth, h = box.offsetHeight;
+    const X = cap(x - w * (x > wide * .6 ? .72 : .3), 14, Math.max(14, wide - w - 14));
+    box.style.transform = `translate(${X.toFixed(0)}px,${(y - h - 14).toFixed(0)}px)`; box.style.setProperty('--tail', `${cap(x - X, 22, w - 22).toFixed(0)}px`);
+    box.classList.add('up'); clearTimeout(shut); shut = setTimeout(hush, ms);
+  };
+  const head = (el, down = 0) => { const r = el.getBoundingClientRect(), b = paper.getBoundingClientRect(); return [r.left + r.width / 2 - b.left, r.top - b.top + r.height * down]; };
+  const nutsSay = (words, ms) => {
+    say(words, N.x, N.at.y - N.size * [1.24, 1.42, 1.62, 1.7][N.stage], ms);
+    const room = N.x - N.size * .62 - 24, beside = wide < 760 && room > 200;
+    box.classList.toggle('beside', beside); box.style.maxWidth = beside ? `${Math.min(250, room)}px` : '';
+    if (beside) box.style.transform = `translate(${Math.max(10, N.x - N.size * .62 - 12 - box.offsetWidth).toFixed(0)}px,${(N.at.y - box.offsetHeight - 6).toFixed(0)}px)`;
+  };
+  const hello = () => nutsSay(W.nuts[memo.get('met') ? 'again' : 'hello'].join(lang === 'en' ? ' |' : '|'), 5200);
+
+  // ───── 動かす。何も動いていないときは、止まっている
+  function wake(ms = 900) { busy = Math.max(busy, now() + ms); if (!frame && !document.hidden) { last = now(); frame = requestAnimationFrame(tick); } }
+  function tick(t) {
+    frame = 0;
+    const dt = Math.min(50, Math.max(1, t - last)); last = t;
+    let more = move(dt, t); showNuts(t);
+    if (gaze && t - gazed > 5000) gaze = null;
+    for (const a of cast) {
+      if (!a.seen) continue;
+      let y = a.me.look + (a.peek || 0), p = 0;
+      if (gaze && !still.matches) { const b = a.el.getBoundingClientRect(), dx = gaze[0] - b.left - b.width / 2, dy = gaze[1] - b.top - b.height * a.me.eye; y = a.me.turn * 1.25 * dx / (Math.abs(dx) + 190); p = cap(-22 * dy / (Math.abs(dy) + 220), -11, 14); }
+      const e = still.matches ? 1 : 1 - Math.exp(-dt / 170), warm = a.on ? 1 : 0;
+      y = cap(y, -a.me.turn, a.me.turn);
+      a.yaw += (y - a.yaw) * e; a.pitch += (p - a.pitch) * e; a.warm += (warm - a.warm) * (still.matches ? 1 : 1 - Math.exp(-dt / 130));
+      if (Math.abs(y - a.yaw) > .4 || Math.abs(p - a.pitch) > .4 || Math.abs(warm - a.warm) > .01) more = true;
+      show(a, t);
+    }
+    for (const l of lines) {
+      if (l.bend) { if (t - l.bend.t > 850) l.bend = null; ink(l, t); more = true; }
+      if (l.boil) { const k = t < l.boil ? Math.ceil((l.boil - t) / 85) : 0; if (k !== l.beat) { l.beat = k; l.seed = l.i + 1 + k * 97; ink(l, t); } if (!k) { l.boil = 0; l.beat = -1; } more = true; }
+    }
+    if ((more || t < busy) && !document.hidden) frame = requestAnimationFrame(tick);
+  }
+  const blink = () => {
+    if (!document.hidden && !still.matches) {
+      const up = cast.filter((a) => a.seen), k = Math.floor(Math.random() * (up.length + 1)), a = up[k];
+      if (a) { const key = a.kind === 'pair' && Math.random() < .5 ? 'shut2' : 'shut'; a[key] = true; if (!gaze) a.peek = (Math.random() - .5) * 16; setTimeout(() => { a[key] = false; wake(200); }, 130); } else { N.shut = true; setTimeout(() => { N.shut = false; wake(60); }, 130); }
+      wake(160);
+    }
+    setTimeout(blink, 1700 + Math.random() * 2400);
+  };
+
+  // ───── カーソルを合わせると、そこの主が反応する。さわる画面では、まん中に来たとき
+  const lamp = $('.lamp');
+  const call = (el, yes) => {
+    if (el.classList.contains('on') === yes) return;
+    el.classList.toggle('on', yes);
+    const a = who(el.dataset.host); if (!a) return;
+    a.on = $$(`[data-host=${a.kind}].on`).length > 0;
+    if (a.kind === 'akari') lamp.classList.toggle('lit', a.on);
+    if (yes) { shiver(el.matches('h2') ? el.nextElementSibling : el); if (a.kind === 'robo' && !still.matches) a.hit = now(); }
+    wake(700);
+  };
+  const hosts = $$('[data-host]');
+  for (const el of hosts) {
+    el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') call(el, true); });
+    el.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') call(el, el.contains(document.activeElement) && el.matches(':focus-within')); });
+    el.addEventListener('focusin', () => call(el, true)); el.addEventListener('focusout', () => call(el, false));
+  }
+  const a0 = who('akari');
+  a0.el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') call(lamp, true); });
+  a0.el.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') call(lamp, false); });
+  a0.el.addEventListener('focus', () => call(lamp, true)); a0.el.addEventListener('blur', () => call(lamp, false));
+  for (const el of $$('.way')) {
+    const lead = (yes) => { lure = yes ? el : null; if (yes) N.first = false; el.classList.toggle('on', yes); if (yes) shiver(el); wake(300); };
+    el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') lead(true); }); el.addEventListener('pointerleave', () => lead(false));
+    el.addEventListener('focus', () => { if (el.matches(':focus-visible')) lead(true); }); el.addEventListener('blur', () => lead(false)); el.addEventListener('click', () => { lead(false); pop(520); });
+  }
+
+  // ───── 押したとき
+  let talk = 0;
+  const answer = { akari: () => W.bulb, robo: () => { const k = Object.keys(W.robot), on = $('.work.on'); return W.robot[on ? on.dataset.key : k[talk++ % k.length]]; }, pair: () => W.letter };
+  for (const a of cast) a.el.addEventListener('click', () => { a.hit = now(); pop({ akari: 760, robo: 440, pair: 640 }[a.kind]); say(answer[a.kind](), ...head(a.el, a.kind === 'akari' ? .1 : 0)); wake(800); });
+  N.el.addEventListener('click', () => { N.hit = now(); pop(700); nutsSay([N.at?.el.closest('#research') ? W.nuts.atResearch : W.nuts.desk, W.nuts.sprout, W.nuts.bud, W.nuts.bloom][N.stage]); wake(700); });
+
+  $('#room').addEventListener('click', () => { const to = root.dataset.room === 'dark' ? 'light' : 'dark'; root.dataset.room = to; memo.set('room', to); label(); });
+  $('#sound').addEventListener('click', () => { loud = !loud; memo.set('sound', loud ? 'on' : 'off'); label(); pop(); });
+
+  // ───── 場所へ行く。#research、英語は #en-research
+  const read = () => { const h = decodeURIComponent(location.hash.slice(1)); return h === 'en' || h.startsWith('en-') ? ['en', h.slice(3) || 'top'] : ['ja', h || 'top']; };
+  const visit = (name, smooth) => { const el = document.getElementById(name); if (el && el.matches('section')) el.scrollIntoView({ behavior: smooth && !still.matches ? 'smooth' : 'auto', block: 'start' }); };
+  const note = (hash, way = 'pushState') => { try { history[way](null, '', hash); } catch { } };
+  document.addEventListener('click', (e) => { const a = e.target.closest('[data-to]'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); note(address(a.dataset.to)); visit(a.dataset.to, true); if (a.dataset.to !== 'top') { const h = $(`#${a.dataset.to} h2`); h.tabIndex = -1; h.focus({ preventScroll: true }); } });
+  $('#lang').addEventListener('click', () => { const y = scrollY / root.scrollHeight; spell(lang === 'ja' ? 'en' : 'ja'); memo.set('lang', lang); note(address(read()[1]), 'replaceState'); hush(); measure(); scrollTo({ top: y * root.scrollHeight, behavior: 'auto' }); wake(); });
+  addEventListener('hashchange', () => { const [l, name] = read(); if (l !== lang) { spell(l); measure(); } visit(name, false); wake(); });
+
+  // ───── 見えたもの
+  const near = new IntersectionObserver((all) => { for (const x of all) { const a = cast.find((c) => c.el === x.target); if (a) { a.seen = x.isIntersecting; if (a.seen) wake(200); } } }, { rootMargin: '60px' });
+  for (const a of cast) near.observe(a.el);
+  const drawn = new IntersectionObserver((all) => { for (const x of all) if (x.isIntersecting) { const l = lineOf.get(x.target); drawn.unobserve(x.target); l.svg.classList.add('drawn'); setTimeout(() => l.svg.classList.add('done'), 1300); } }, { rootMargin: '0px 0px -8% 0px' });
+  for (const l of lines) drawn.observe(l.el);
+  const middle = new IntersectionObserver((all) => { if (touch.matches) for (const x of all) call(x.target, x.isIntersecting); }, { rootMargin: '-34% 0px -40% 0px' });
+  for (const el of hosts) if (!el.matches('h2')) middle.observe(el);
+  const visited = new IntersectionObserver((all) => { for (const x of all) if (x.isIntersecting && !seen.has(x.target.id)) { seen.add(x.target.id); bloom(); } }, { rootMargin: '0px 0px -45% 0px' });
+  for (const id of ['research', 'works', 'workshops']) visited.observe(document.getElementById(id));
+  const last5 = new IntersectionObserver((all) => { for (const x of all) if (x.isIntersecting) bloom(true); }, { rootMargin: '0px 0px -40px 0px' });
+  last5.observe(goal);
+  function bloom(end) {
+    const to = Math.max(N.stage, end && seen.size === 3 ? 3 : seen.size - 1);
+    if (to === N.stage) return;
+    N.stage = to; N.hit = now(); wake(700);
+  }
+
+  // ───── はじまり
+  const watch = (e) => { if (e.pointerType === 'mouse' || e.type === 'pointerdown') { gaze = [e.clientX, e.clientY]; gazed = now(); wake(300); } };
+  addEventListener('pointermove', watch, { passive: true }); addEventListener('pointerdown', watch, { passive: true });
+  addEventListener('scroll', () => wake(300), { passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+  still.addEventListener('change', () => wake());
+  const [l0, spot] = location.hash ? read() : [memo.get('lang') || 'ja', 'top'];
+  root.dataset.room = memo.get('room') || 'light';
+  spell(l0 === 'en' ? 'en' : 'ja');
+  N.greet = N.first = spot === 'top';
+  measure();
+  if (spot !== 'top') visit(spot, false);
+  new ResizeObserver(() => { measure(); wake(); }).observe(paper);
+  document.fonts?.ready.then(() => { measure(); if (spot !== 'top') visit(spot, false); wake(); });
+  if (still.matches && N.greet) { N.greet = false; wake(); setTimeout(hello, 60); }
+  addEventListener('pagehide', () => memo.set('met', 'yes'));
+  wake(1500); setTimeout(blink, 2600);
+})();
