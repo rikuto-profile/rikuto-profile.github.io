@@ -53,6 +53,7 @@ html:not([data-js]) .frame{border:1.6px solid var(--ink)}
 .of a{padding:9px 0}
 .of .icon{width:16px;height:16px;margin-left:6px;vertical-align:-2px}
 .photo{float:right;margin:18px 0 0 16px;width:92px;height:122px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:13px;line-height:1.7;color:var(--soft)}
+.photo.frame{padding:0 9px}
 .hero>.in>.rule{margin-top:26px}
 .motto{font-size:clamp(17px,5.35vw,34px);font-weight:700;line-height:1.62;margin-top:26px}
 .ways{display:grid;gap:80px;margin-top:92px}
@@ -128,6 +129,7 @@ h2{font-size:43px;line-height:1.2;padding-bottom:12px}
   .kana{font-size:16px;margin-top:12px}
   .of{margin-top:26px;font-size:18px;max-width:25em}
   .photo{float:none;position:absolute;right:0;top:0;margin:0;width:176px;height:234px;font-size:15px}
+  .photo.frame{padding:0 24px}
   .hero>.in>.rule{margin-top:34px}
   .motto{font-size:clamp(34px,4.3vw,54px);line-height:1.5;margin-top:44px}
   .ways{grid-template-columns:7fr 5fr;gap:28px;margin-top:104px}
