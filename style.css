@@ -56,7 +56,7 @@ html:not([data-js]) .frame{border:1.6px solid var(--ink)}
 .photo.frame{padding:0 9px}
 .hero>.in>.rule{margin-top:26px}
 .motto{font-size:clamp(17px,5.35vw,34px);font-weight:700;line-height:1.62;margin-top:26px}
-:root[lang=en] .motto{font-size:clamp(17px,calc(5.74vw - 2.4px),34px);padding-bottom:20px}
+:root[lang=en] .motto{font-size:clamp(17px,calc(5.74vw - 3.3px),34px);padding-bottom:20px}
 .ways{display:grid;gap:80px;margin-top:92px}
 .way{display:flex;flex-direction:column;padding:20px 22px 18px;text-decoration:none;min-height:170px}
 .way b{font-size:24px;line-height:1.4}
