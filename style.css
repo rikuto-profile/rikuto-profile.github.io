@@ -125,6 +125,18 @@ h2{font-size:43px;line-height:1.2;padding-bottom:12px}
 
 #nuts{position:absolute;left:0;top:0;z-index:3;width:var(--nut);-webkit-tap-highlight-color:transparent;will-change:transform}
 #nuts svg{display:block;width:100%;height:auto;overflow:visible;pointer-events:none;stroke-linecap:round;stroke-linejoin:round}
+.hint{position:absolute;top:14%;left:calc(100% + 4px);display:block;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s;color:var(--ink)}
+.hint.up{opacity:1;visibility:visible}
+.hint.low{top:56%}
+.hint.left{left:auto;right:calc(100% + 4px)}
+.hint>span{display:flex;align-items:flex-start;gap:5px;animation:beckon 1.3s ease-in-out infinite;animation-play-state:paused}
+.hint.up>span{animation-play-state:running}
+.hint.left>span{flex-direction:row-reverse;animation-name:beckon-left}
+#nuts .hint svg{flex:none;width:32px;height:23px;margin-top:7px}
+.hint.left svg{transform:scaleX(-1)}
+.hint b{font-size:16px;line-height:1.5;font-weight:700;white-space:nowrap}
+@keyframes beckon{50%{transform:translateX(-5px)}}
+@keyframes beckon-left{50%{transform:translateX(5px)}}
 #say{position:absolute;left:0;top:0;z-index:4;width:max-content;max-width:min(250px,calc(100vw - 32px));padding:10px 15px;border:1.7px solid var(--ink);border-radius:16px;background:var(--paper);font-size:15px;line-height:1.65;opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
 #say.up{opacity:1;visibility:visible}
 #say::after{content:"";position:absolute;left:var(--tail,50%);bottom:-7px;width:11px;height:11px;margin-left:-6px;background:var(--paper);border:solid var(--ink);border-width:0 1.7px 1.7px 0;transform:rotate(45deg)}
@@ -171,6 +183,9 @@ h2{font-size:43px;line-height:1.2;padding-bottom:12px}
   .lamp{padding:26px 28px 28px}
   .first{display:grid;grid-template-columns:7fr 5fr;gap:0 40px;align-items:center;margin-top:52px}
   .first h3{font-size:26px;margin-top:0}
+  .cols>:first-child{grid-column:1;grid-row:1}
+  .cols>:last-child{grid-column:2;grid-row:1}
+  .cols>.last{grid-column:1/span 2;grid-row:2}
   .cols{display:grid;grid-template-columns:1fr 1fr;gap:0 44px}
   .cols .work{margin-top:96px}
   .cols .robo+.work{margin-top:0}

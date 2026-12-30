@@ -151,7 +151,7 @@
   // ───── 案内役の種。ページの線と枠が足場
   const N = { el: $('#nuts'), x: 0, y: 0, yaw: 0, size: 78, at: null, hop: null, down: 0, talk: 0, step: 0, legs: 0, gait: 0, stage: 0, want: 0, born: 0, thud: false, shut: false, hit: -1e9, drawn: '', ready: false };
   N.el.innerHTML = `<svg viewBox="${TURN.BOX.nuts}" aria-hidden="true"></svg>`; N.svg = N.el.firstChild;
-  let spots = [], lure = null, gaze = null, gazed = 0, frame = 0, busy = 0, last = 0, wide = 0;
+  let spots = [], lure = null, gaze = null, gazed = 0, mouse = null, frame = 0, busy = 0, last = 0, wide = 0;
   const seen = new Set(), goal = $('.end .rule');
   let told = false, talker = null, talkTill = 0;
 
@@ -364,7 +364,27 @@
     box.classList.toggle('beside', beside); if (beside) box.style.maxWidth = `${Math.min(250, room)}px`;
     if (beside) box.style.transform = `translate(${Math.max(10, N.x - N.size * .62 - 12 - box.offsetWidth).toFixed(0)}px,${(N.at.y - box.offsetHeight - 6).toFixed(0)}px)`;
   };
-  const hello = () => nutsSay(W.nuts[memo.get('met') ? 'again' : 'hello'].join(lang === 'en' ? ' |' : '|'), 5200);
+  const met = memo.get('met'), back = met === 'yes' || (met !== '' && Date.now() - Number(met) >= 30 * 60000);
+  const hello = () => nutsSay(W.nuts[back ? 'again' : 'hello'].join(lang === 'en' ? ' |' : '|'), 5200);
+
+  // ───── はじめての合図。あいさつが終わって、まだ一度も案内役を押していない人にだけ、そばに出す
+  const hint = { el: document.createElement('span'), left: 14000, calm: 0, since: 0, timer: 0, up: false };
+  hint.el.className = 'hint'; hint.el.setAttribute('aria-hidden', 'true'); N.el.append(hint.el);
+  hint.el.innerHTML = '<span><svg viewBox="0 0 34 24"><path fill="none" stroke="var(--ink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M31 4.500C21 2.500 10 7 4.500 17.500M3.600 8.500L4.300 17.800L13 14.800"/></svg><b></b></span>';
+  const hintOff = () => { if (!hint.up) return; hint.up = false; hint.left -= now() - hint.since; hint.el.classList.remove('up'); clearTimeout(hint.timer); };
+  const hintOn = () => {
+    if (hint.up || !hint.calm || now() - hint.calm < 650 || hint.left < 1200 || memo.get('pressed') || document.hidden) return;
+    $('b', hint.el).textContent = WORDS.hint[touch.matches ? 1 : 0];
+    const b = paper.getBoundingClientRect(), w = hint.el.offsetWidth || 120, h = 32, half = N.size / 2, H = N.size * 1.227, x0 = b.left + N.x, y0 = b.top + N.y - N.size * 1.215;
+    const words = $$('h1,.kana,.of span,.of a,.motto span,.photo,.way b,.way span,h2 span,h3 span,p:not(.motto):not(.of):not(#say),li,dt,dd,.cast,.pic,.work .code').map((el) => el.getBoundingClientRect());
+    const free = ([left, low]) => { const x = left ? x0 - half - 4 - w : x0 + half + 4, y = y0 + H * (low ? .56 : .14); return x > b.left + 8 && x + w < b.right - 8 && y > 62 && y + h < innerHeight && !words.some((q) => q.width && q.left < x + w && q.right > x && q.top < y + h && q.bottom > y); };
+    const at = [[0, 0], [1, 0], [0, 1], [1, 1]].find(free); if (!at) return;
+    hint.el.classList.toggle('left', !!at[0]); hint.el.classList.toggle('low', !!at[1]); hint.el.classList.add('up');
+    hint.up = true; hint.since = now(); hint.timer = setTimeout(hintOff, hint.left);
+  };
+  const beckon = (t) => {
+    if (N.at && !N.greet && !N.hop && !N.legs && !N.born && !talker && Math.abs(S.v) < .05) { if (!hint.calm) { hint.calm = t; setTimeout(hintOn, 760); } } else { hint.calm = 0; hintOff(); }
+  };
 
   // ───── 動かす。何も動いていないときは、止まっている
   function wake(ms = 900) { busy = Math.max(busy, now() + ms); if (!frame && !document.hidden) { last = now(); frame = requestAnimationFrame(tick); } }
@@ -373,12 +393,20 @@
     const dt = Math.min(50, Math.max(1, t - last)); last = t;
     let more = move(dt, t); showNuts(t);
     if (gaze && t - gazed > 5000) gaze = null;
+    if (mouse && t > mouse[2]) mouse = null;
+    const home0 = paper.getBoundingClientRect();
+    beckon(t);
     for (const a of cast) {
       if (a === pair && !still.matches) { mail(a, t); if (a.trip) { soar(a, t); more = true; } if (a.away) continue; }
       if (!a.seen) continue;
       const front = talker === a; a.talk = mouth(a, t); if (a.talk || a.down || a.fall) more = true;
       let y = front ? 0 : a.me.look + (a.peek || 0), p = 0;
-      if (gaze && !front && !still.matches) { const b = a.el.getBoundingClientRect(), dx = gaze[0] - b.left - b.width / 2, dy = gaze[1] - b.top - b.height * a.me.eye; y = a.me.turn * 1.25 * dx / (Math.abs(dx) + 190); p = cap(-22 * dy / (Math.abs(dy) + 220), -11, 14); }
+      if (!front && !still.matches) {
+        const b = a.el.getBoundingClientRect(), away = mouse ? Math.hypot(Math.max(b.left - mouse[0], 0, mouse[0] - b.right), Math.max(b.top - mouse[1], 0, mouse[1] - b.bottom)) : 1e9;
+        a.near = away < (a.near ? 220 : 140);
+        const to = a.near ? mouse : N.at ? [home0.left + N.x, home0.top + N.y - N.size * .6] : null;
+        if (to) { const dx = to[0] - b.left - b.width / 2, dy = to[1] - b.top - b.height * a.me.eye; y = a.me.turn * 1.25 * dx / (Math.abs(dx) + 190) + (a.near ? 0 : (a.peek || 0) * .4); p = cap(-22 * dy / (Math.abs(dy) + 220), -11, 14); }
+      }
       const e = still.matches ? 1 : 1 - Math.exp(-dt / 170), warm = a.on ? 1 : 0;
       y = cap(y, -a.me.turn, a.me.turn);
       a.yaw += (y - a.yaw) * e; a.pitch += (p - a.pitch) * e; a.warm += (warm - a.warm) * (still.matches ? 1 : 1 - Math.exp(-dt / 130));
@@ -394,7 +422,7 @@
   const blink = () => {
     if (!document.hidden && !still.matches) {
       const up = cast.filter((a) => a.seen), k = Math.floor(Math.random() * (up.length + 1)), a = up[k];
-      if (a) { const key = a.kind === 'pair' && Math.random() < .5 ? 'shut2' : 'shut'; a[key] = true; if (!gaze) a.peek = (Math.random() - .5) * 16; setTimeout(() => { a[key] = false; wake(200); }, 130); } else { N.shut = true; setTimeout(() => { N.shut = false; wake(60); }, 130); }
+      if (a) { const key = a.kind === 'pair' && Math.random() < .5 ? 'shut2' : 'shut'; a[key] = true; if (!a.near) a.peek = (Math.random() - .5) * 16; setTimeout(() => { a[key] = false; wake(200); }, 130); } else { N.shut = true; setTimeout(() => { N.shut = false; wake(60); }, 130); }
       wake(160);
     }
     setTimeout(blink, 1700 + Math.random() * 2400);
@@ -429,7 +457,7 @@
 
   // ───── 押したとき
   let talk = 0;
-  const answer = { akari: () => W.bulb, robo: () => { const k = Object.keys(W.robot), on = $('.work.on'); return W.robot[on ? on.dataset.key : k[talk++ % k.length]]; }, pair: () => W.letter };
+  const answer = { akari: () => W.bulb, robo: () => { const k = $$('.work').map((el) => el.dataset.key), on = $('.work.on'); return W.robot[on ? on.dataset.key : k[talk++ % k.length]]; }, pair: () => W.letter };
   for (const a of cast) a.el.addEventListener('click', () => { a.hit = now(); pop({ akari: 760, robo: 440, pair: 640 }[a.kind]); if (a.away || a.trip?.kind === 'pick') { arrive(a, now()); a.hit = now(); } say(a, answer[a.kind](), ...head(a.el, { akari: .1, pair: still.matches ? 0 : .5 }[a.kind] ?? 0)); wake(800); });
   const heard = {};
   const chat = () => {
@@ -439,7 +467,7 @@
     const i = heard[spot] || 0; if (!news) heard[spot] = i + 1;
     nutsSay(news || list[i % list.length], 5200);
   };
-  N.el.addEventListener('click', () => { N.hit = now(); pop(700); if (N.hop) N.asked = true; else chat(); wake(700); });
+  N.el.addEventListener('click', () => { memo.set('pressed', 'yes'); hintOff(); N.hit = now(); pop(700); if (N.hop) N.asked = true; else chat(); wake(700); });
 
   $('#room').addEventListener('click', () => { const to = root.dataset.room === 'dark' ? 'light' : 'dark'; root.dataset.room = to; memo.set('room', to); label(); });
   $('#sound').addEventListener('click', () => { loud = !loud; memo.set('sound', loud ? 'on' : 'off'); label(); pop(); });
@@ -471,7 +499,8 @@
   }
 
   // ───── はじまり
-  const watch = (e) => { if (e.pointerType === 'mouse' || e.type === 'pointerdown') { gaze = [e.clientX, e.clientY]; gazed = now(); wake(300); } };
+  const watch = (e) => { if (e.pointerType === 'mouse' || e.type === 'pointerdown') { gaze = [e.clientX, e.clientY]; gazed = now(); mouse = [...gaze, e.pointerType === 'mouse' ? Infinity : gazed + 2500]; wake(300); } };
+  root.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') { mouse = null; wake(600); } });
   addEventListener('pointermove', watch, { passive: true }); addEventListener('pointerdown', watch, { passive: true });
   addEventListener('scroll', () => wake(300), { passive: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
@@ -486,6 +515,9 @@
   new ResizeObserver(() => { if (turning && innerWidth === across) return; across = innerWidth; turning?.(); measure(); wake(); }).observe(paper);
   document.fonts?.ready.then(() => { measure(); if (spot !== 'top') visit(spot, false); wake(); });
   if (still.matches && N.greet) { N.greet = false; wake(); setTimeout(hello, 60); }
-  addEventListener('pagehide', () => memo.set('met', 'yes'));
+  let parted = false;
+  const part = () => { if (!parted) { parted = true; memo.set('met', String(Date.now())); } };
+  memo.set('met', String(Date.now()));
+  addEventListener('pagehide', part); document.addEventListener('visibilitychange', () => { if (document.hidden) part(); else parted = false; });
   wake(1500); setTimeout(blink, 2600);
 })();
