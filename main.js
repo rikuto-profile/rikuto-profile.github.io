@@ -184,10 +184,9 @@
     return out;
   };
   const inView = (b) => b.height > 0 && b.bottom > 30 && b.top < innerHeight + 30;
-  const K = +new URLSearchParams(location.search).get('turn') || 0;
   const relang = (to) => {
     turning?.();
-    const lively = !still.matches && !document.hidden && typeof paper.animate === 'function' && K > 0, rect = (el) => el.getBoundingClientRect();
+    const lively = !still.matches && !document.hidden && typeof paper.animate === 'function', rect = (el) => el.getBoundingClientRect();
     const blocks = $$(BLOCK).map((el) => ({ el, was: rect(el) })), hold = scrollY > 4 ? blocks.filter((b) => b.was.height > 4 && b.was.top > 60).sort((a, b) => a.was.top - b.was.top)[0] : null, seed = N.at ? rect(N.at.el).top : null;
     const big = lively ? $$(BIG).map((el) => { const was = rect(el); return { el, was, old: inView(was) ? letters(el) : [] }; }) : [];
     const text = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect?.().width || rect(el).width; };
@@ -198,7 +197,7 @@
     S.y = scrollY; S.v = 0; S.calm = now() + 700;
     measure();
     if (!lively) { root.style.overflowAnchor = ''; return; }
-    const jobs = [], undo = [], run = (el, frames, delay, duration, easing) => jobs.push(el.animate(frames, { delay: delay * K, duration: duration * K, easing, fill: 'both' }));
+    const jobs = [], undo = [], run = (el, frames, delay, duration, easing) => jobs.push(el.animate(frames, { delay, duration, easing, fill: 'both' }));
     let end = 620, timer = 0;
     const done = () => {
       if (turning !== done) return;
@@ -240,7 +239,7 @@
       for (const [el, d] of shift) run(el, [{ transform: `translateY(${d.toFixed(1)}px)` }, { transform: 'none' }], 0, 600, slide);
       if (Math.abs(drop) > .5 && Math.abs(drop) < innerHeight * .7) run(N.el, [{ translate: `0 ${drop.toFixed(1)}px` }, { translate: '0 0' }], 0, 600, slide);
     } catch { done(); return; }
-    timer = setTimeout(done, end * K + 80);
+    timer = setTimeout(done, end + 80);
   };
 
   // ───── ひとことの吹き出し。はじめと、押したときだけ
