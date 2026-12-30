@@ -76,10 +76,11 @@
   };
 
   // ───── 待っている3人。カーソルのほうを向き、呼ばれると答える
+  const DROP = 287;
   const CAST = {
     akari: { turn: 26, eye: .38, look: -14, draw: (a, p, w) => TURN.akari({ talk: a.talk, yaw: a.yaw * D, pitch: a.pitch * D, shut: a.shut, bob: w * 2 + p * 4, glow: -1 + 1.5 * a.warm + p * .4 }) },
     robo: { turn: 34, eye: .4, look: -24, draw: (a, p) => TURN.robo({ talk: a.talk, yaw: a.yaw * D, pitch: a.pitch * D - p * .2, roll: -a.yaw * D * .1, shut: a.shut }) },
-    pair: { turn: 25, eye: .3, look: 18, draw: (a, p, w) => TURN.hato({ yaw: a.yaw * D, pitch: a.pitch * D * .4, shut: a.shut, letter: { talk: a.talk, shut: a.shut2, wave: w * .05 - (p * .5 + a.warm * .28) } }) },
+    pair: { turn: 25, eye: .66, look: 18, draw: (a, p, w) => !still.matches ? TURN.tegami({ yaw: a.yaw * D, pitch: a.pitch * D * .6, talk: a.talk, shut: a.shut || a.shut2, wave: w * .05 - (p * .5 + a.warm * .28 + (a.trip?.kind === 'pick' ? .5 : 0)), dx: 14, dy: DROP }) : TURN.hato({ yaw: a.yaw * D, pitch: a.pitch * D * .4, shut: a.shut, letter: { talk: a.talk, shut: a.shut2, wave: w * .05 - (p * .5 + a.warm * .28) } }) },
   };
   const cast = $$('.cast').map((el, i) => {
     const kind = el.dataset.who, me = CAST[kind];
@@ -88,36 +89,67 @@
   });
   const who = (kind) => cast.find((a) => a.kind === kind);
   const show = (a, t) => {
-    if (a.away) return soar(a, t);
     const q = (t - a.hit) / 640, p = q > 0 && q < 1 ? Math.sin(Math.PI * q) : 0, w = still.matches ? 0 : Math.sin(t / 900 + a.i);
     const key = [a.yaw, a.pitch, a.warm * 30, p * 30, a.kind === 'robo' ? 0 : w * 3].map((v) => v.toFixed(1)).join() + a.shut + a.shut2 + a.talk.toFixed(1);
     if (key !== a.drawn) { a.drawn = key; a.svg.innerHTML = a.me.draw(a, p, w); }
+    if (a.fall) { const q = (t - a.fall) / 290; if (q >= 1) { a.fall = 0; touch2(a, t); } else a.svg.style.transform = `translate(0,${(-high2(a) * (1 - Math.max(0, q) ** 2)).toFixed(1)}px) rotate(${(5 * Math.sin(Math.PI * Math.max(0, q))).toFixed(1)}deg)`; }
     if (a.down) { const d = (t - a.down) / 380; a.svg.style.transform = d < 1 ? `scale(${(1 + .05 * Math.sin(Math.PI * d)).toFixed(3)},${(1 - .09 * Math.sin(Math.PI * d)).toFixed(3)})` : ''; if (d >= 1) a.down = 0; }
   };
 
   const pair = who('pair');
+  if (pair) { pair.bird = pair.svg.cloneNode(false); pair.bird.setAttribute('class', 'bird'); pair.el.append(pair.bird); }
+  const high2 = (a) => a.el.getBoundingClientRect().width / 1010 * DROP;
+  const touch2 = (a, t) => { a.down = t; a.svg.style.transform = ''; const l = lines.find((l) => l.el === a.el.nextElementSibling); if (l && l.w) l.bend = { x: l.w / 2, a: 8, t }; };
+  const wings = (a, art, x, y) => { a.bird.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; a.bird.innerHTML = TURN.fly(art); };
+  const home = (a) => { a.trip = null; a.bird.innerHTML = ''; a.bird.style.transform = ''; };
+  const hide = (a) => { a.away = true; a.down = a.fall = 0; a.svg.style.visibility = 'hidden'; a.svg.style.transform = ''; if (talker === a) hush(); };
   const soar = (a, t) => {
-    if (!a.trip) return;
-    const { from, T, x, y } = a.trip, q = Math.min(1, (t - from) / T), left = 1 - q, beat = Math.cos((t - from) / 1000 * Math.PI * 2 * (2.9 + 1.3 * q)), near = cap((q - .78) / .2, 0, 1);
-    if (q === 1) { arrive(a, t); return; }
-    a.svg.style.transform = `translate(${(x * left * left).toFixed(1)}px,${(y * left ** 1.5 + beat * 5 * Math.min(1, left * 3)).toFixed(1)}px)`; a.svg.style.visibility = 'visible';
-    a.svg.innerHTML = TURN.fly({ flap: beat * .85 + .15, tilt: 5 * (1 - near) - 15 * Math.sin(Math.PI * Math.min(1, near)) * .9, sway: (4 * Math.sin((t - from) / 260) + 5 * near) * Math.min(1, left * 6), turn: .6 * cap((q - .87) / .13, 0, 1), letter: { shut: a.shut2, swing: .25 * Math.sin((t - from) / 260) * Math.min(1, left * 4) } });
+    const { kind, from, T, x, y, low } = a.trip, q = cap((t - from) / T, 0, 1), left = 1 - q, ms = t - from, beat = Math.cos(ms / 1000 * Math.PI * 2 * (kind === 'in' ? 4.4 + 1.2 * q : 5.4)), flap = beat * .85 + .15, rock = Math.sin(ms / 190), letter = { shut: a.shut2 };
+    if (kind === 'in') {
+      const near = cap((q - .74) / .26, 0, 1);
+      wings(a, { flap, tilt: 5 * (1 - near) - 12 * Math.sin(Math.PI * near), sway: (4 * rock + 5 * near) * Math.min(1, left * 6), letter: { ...letter, swing: .25 * rock * Math.min(1, left * 4) } }, x * left * left, y * left ** 1.5 + beat * 5 * Math.min(1, left * 3));
+      if (q === 1) { a.away = false; a.yaw = 0; a.drawn = ''; a.fall = t; a.svg.style.visibility = ''; a.svg.style.transform = `translate(0,${(-high2(a)).toFixed(1)}px)`; a.trip = { kind: 'free', from: t, T: 720, x: innerWidth - a.el.getBoundingClientRect().left, y: -cap(innerHeight * .42, 180, 380) }; soar(a, t); }
+    } else if (kind === 'free') {
+      wings(a, { flap, tilt: -16 * Math.min(1, q * 4) }, x * q ** 1.7, y * q ** 1.25 + beat * 5);
+      if (q === 1) home(a);
+    } else if (kind === 'pick') {
+      wings(a, { flap, tilt: 14 * Math.sin(Math.PI * Math.min(1, q * 1.1)) * left ** .4 }, x * left ** 1.2, low + (y - low) * left ** 1.5);
+      if (q === 1) { hide(a); const r = a.el.getBoundingClientRect(), far = innerWidth - r.left + r.width * .3; a.trip = { kind: 'out', from: t, T: cap(330 + far * .34, 460, 780), x: far, y: S.way > 0 ? -30 : -innerHeight * .2, low }; soar(a, t); }
+    } else {
+      const start = cap(q / .2, 0, 1);
+      wings(a, { flap, tilt: -13 * Math.sin(Math.PI * Math.min(1, q / .5)) + 3 * q, sway: (4 * rock + 7 * Math.min(1, q * 3)) * start, letter: { ...letter, swing: .25 * rock * start } }, x * q ** 1.25, low + (y - low) * (1 - left ** 1.7) + beat * 5 * start);
+      if (q === 1) home(a);
+    }
   };
   const arrive = (a, t) => {
-    a.away = false; a.trip = null; a.yaw = 0; a.drawn = ''; a.svg.style.transform = a.svg.style.visibility = '';
-    if (still.matches) return;
-    a.down = t; show(a, t); wake(900);
-    const l = lines.find((l) => l.el === a.el.nextElementSibling); if (l && l.w) l.bend = { x: l.w / 2, a: 8, t };
+    home(a); a.away = false; a.fall = 0; a.yaw = 0; a.drawn = ''; a.svg.style.transform = a.svg.style.visibility = '';
+    if (!still.matches) touch2(a, t);
+    show(a, t); wake(900);
   };
   const come = (a) => {
     if (!a.away || a.trip) return;
     const r = a.el.getBoundingClientRect(), x = -(r.right + 24);
-    a.trip = { from: now(), T: cap(1250 + -x * .9, 1500, 2100), x, y: -cap(innerHeight * .3, 120, 250) }; wake(400);
+    a.trip = { kind: 'in', from: now(), T: cap(620 + -x * .45, 760, 1100), x, y: -cap(innerHeight * .3, 120, 250) }; wake(400);
   };
-  if (pair && !still.matches) { pair.away = true; pair.svg.innerHTML = pair.me.draw(pair, 0, 0); pair.svg.style.visibility = 'hidden'; }
+  const leave = (a, r) => { a.left = S.way; a.trip = { kind: 'pick', from: now(), T: cap(260 + r.right * .32, 330, 480), x: -(r.right + 24), y: -30, low: high2(a) }; wake(400); };
+  const mail = (a, t) => {
+    if (a.trip) return;
+    const r = a.el.getBoundingClientRect(), H = innerHeight, top = r.top + r.height * .5, early = Math.min(Math.abs(S.v) * 460, H * .22), gone = r.bottom < 56 || top > H;
+    const cut = () => top - (root.scrollHeight - H - scrollY) < 56;
+    const going = S.way > 0 ? top < 74 + early && cut() : r.bottom > H - 10 - early && scrollY > 0;
+    if (!a.away) {
+      if (gone) hide(a);
+      else if (going) { if (t - a.hit > 900) leave(a, r); else wake(1000); }
+      a.due = 0; return;
+    }
+    if (gone) a.left = 0;
+    if (going || a.left === S.way || top < 60 || top > H * .84) { a.due = 0; return; }
+    if (!a.due) { a.due = t; wake(300); } else if (t - a.due > 90) { a.due = 0; come(a); }
+  };
+  if (pair && !still.matches) { pair.away = true; pair.svg.style.visibility = 'hidden'; }
 
   // ───── 案内役の種。ページの線と枠が足場
-  const N = { el: $('#nuts'), x: 0, y: 0, yaw: 0, size: 78, at: null, hop: null, down: 0, talk: 0, step: 0, legs: 0, stage: 0, shut: false, hit: -1e9, drawn: '', ready: false };
+  const N = { el: $('#nuts'), x: 0, y: 0, yaw: 0, size: 78, at: null, hop: null, down: 0, talk: 0, step: 0, legs: 0, gait: 0, stage: 0, want: 0, born: 0, thud: false, shut: false, hit: -1e9, drawn: '', ready: false };
   N.el.innerHTML = `<svg viewBox="${TURN.BOX.nuts}" aria-hidden="true"></svg>`; N.svg = N.el.firstChild;
   let spots = [], lure = null, gaze = null, gazed = 0, frame = 0, busy = 0, last = 0, wide = 0;
   const seen = new Set(), goal = $('.end .rule');
@@ -166,6 +198,7 @@
   const place = () => { const k = N.size / 670; N.el.style.transform = `translate(${(N.x - N.size / 2).toFixed(1)}px,${(N.y - 814 * k).toFixed(1)}px)`; };
   const land = (s, t) => { if (s.line && !still.matches) { s.line.bend = { x: N.x - s.left, a: 7, t, foot: s.foot }; wake(900); } };
 
+  const airtime = (far) => cap(230 + 13 * Math.sqrt(far), 300, 640);
   const move = (dt, t) => {
     feel(t);
     const { high, low } = view();
@@ -173,9 +206,9 @@
     if (!N.hop) {
       to = choose(); if (!to) return false;
       if (to.s !== N.at) {
-        const first = !N.at, gap = first ? 0 : Math.hypot(to.x - N.x, to.s.y - N.y); N.at = to.s; if (talker === N) hush();
+        const first = !N.at, far = first ? 0 : Math.hypot(to.x - N.x, to.s.y - N.y); N.at = to.s; if (talker === N) hush();
         if (still.matches || first) { N.x = to.x; N.y = to.s.y; if (first && !still.matches && scrollY < 40) { N.y = -40; N.hop = { x: to.x, y: -40, X: to.x, q: 0, T: 620, up: 0, start: true }; } }
-        else N.hop = { x: N.x, y: N.y, X: to.x, q: 0, T: cap((400 + gap * .5) / (1 + Math.abs(S.v) * .6), 300, 860), up: (44 + Math.min(70, Math.abs(to.x - N.x) * .12)) / (1 + Math.abs(S.v) * 2), out: N.y < high - tall() * .5 };
+        else N.hop = { x: N.x, y: N.y, X: to.x, q: 0, T: airtime(far), up: 26 + Math.min(80, far * .16), out: N.y < high - tall() * .5 };
       }
     }
     if (N.hop) {
@@ -187,22 +220,54 @@
       if (q === 1) { N.hop = null; N.down = t; land(N.at, t); wake(400); if (N.greet) { N.greet = false; hello(); } else if (N.asked) { N.asked = false; chat(); } }
     } else {
       const dx = to.x - N.x, sink = N.at.line && !!N.at.line.bend?.foot === N.at.foot ? sag(N.at.line, N.x - N.at.left, t) : 0;
-      if (Math.abs(dx) > 1.5 && !still.matches) { const v = cap(Math.abs(dx) * 5, 24, 210) * dt / 1000; N.x += Math.sign(dx) * Math.min(v, Math.abs(dx)); N.step += v / N.size * 9; N.legs = 1; aim = Math.sign(dx) * 32; go = true; } else { if (still.matches) N.x = to.x; N.legs = 0; }
+      if (Math.abs(dx) > 1.5 && !still.matches) { const v = cap(Math.abs(dx) * 5, 24, N.size * 2.7) * dt / 1000; N.x += Math.sign(dx) * Math.min(v, Math.abs(dx)); N.step += v / N.size * 12; N.legs = 1; aim = Math.sign(dx) * 42; go = true; } else { if (still.matches) N.x = to.x; N.legs = 0; }
       N.y = N.at.y + sink;
-      if (N.stage === 3 && !told && N.at.el === goal && t - N.hit > 500) { told = true; nutsSay(W.nuts.bloom, 6500); }
+      if (N.stage === 3 && !N.born && !told && N.at.el === goal) { told = true; nutsSay(W.nuts.bloom, 6500); }
     }
     if (!go && talker !== N) { const b = paper.getBoundingClientRect(); aim = gaze ? cap((gaze[0] - b.left - N.x) / 9, -30, 30) : 0; }
     N.yaw += (aim - N.yaw) * (1 - Math.exp(-dt / 130));
+    N.gait += (N.legs - N.gait) * (1 - Math.exp(-dt / 80)); if (N.gait < .02 && !N.legs) N.gait = 0;
     N.talk = mouth(N, t);
     place();
-    return go || Math.abs(aim - N.yaw) > .6 || N.talk > 0;
+    const more = grow(t, high, low);
+    return more || go || N.gait > 0 || Math.abs(aim - N.yaw) > .6 || N.talk > 0;
+  };
+  // ───── 育つところ。ぎゅっとしゃがんで、のびると同時に、芽、つぼみ、花が出る
+  const PUFF = 300, LIFE = 1450;
+  const grow = (t, high, low) => {
+    if (N.born) {
+      if (!N.thud && t - N.born > PUFF + 560 && !N.hop) { N.thud = true; land(N.at, t); }
+      if (t - N.born > LIFE) N.born = 0;
+    }
+    if (N.want <= N.stage || N.born) return !!N.born;
+    if (still.matches) { N.stage = N.want; return false; }
+    const here = N.at && N.y > high && N.y < low;
+    if (!here || N.hop || Math.abs(S.v) > .5) return !!here;
+    if (talker === N) hush();
+    N.stage++; N.born = t; N.thud = false; N.hit = t + PUFF; return true;
+  };
+  const spark = (e, stage) => {
+    if (e < 0) return '';
+    const [cy, R, rays, bits, tint] = [0, [410, 120, 11, 7, ['#86c96a', '#9bdc80']], [350, 160, 13, 9, ['#f8a5be', '#9bdc80', '#f8a5be']], [310, 215, 17, 16, ['#ffcf3d', '#ffbe2e', '#ffdf7a']]][stage], out = (v) => 1 - Math.exp(-v);
+    let o = '', d = '';
+    if (e < 460) { const q = e / 460, far = R + 40 + 150 * (1 - (1 - q) ** 3), len = 82 * Math.sin(Math.PI * Math.min(1, q + .12)); for (let i = 0; i < rays; i++) { const a = (-218 + 256 * i / (rays - 1)) * D, l = len * (i % 2 ? .6 : 1); d += `M${(Math.cos(a) * far).toFixed(0)} ${(cy + Math.sin(a) * far).toFixed(0)}l${(Math.cos(a) * l).toFixed(0)} ${(Math.sin(a) * l).toFixed(0)}`; } o += `<path d="${d}" fill="none" stroke-width="10.4" style="stroke:var(--ink)"/>`; }
+    const fade = cap((LIFE - PUFF - e) / 320, 0, 1);
+    for (let i = 0; i < bits; i++) { const a = (-172 + 164 * (i + .5) / bits + (i * 37 % 17) - 8) * D, v = R * .7 + 210 + (i * 53 % 140), g = out(e / 230), x = Math.cos(a) * v * g + Math.sin(e / 150 + i * 2) * 20 * g, y = cy + Math.sin(a) * v * g + .00026 * e * e; o += `<path transform="translate(${x.toFixed(0)} ${y.toFixed(0)}) rotate(${(i * 47 + e * (i % 2 ? .3 : -.24)).toFixed(0)}) scale(${(cap(e / 120, 0, 1) * (.8 + i % 3 * .22)).toFixed(2)})" d="M0 -34C24 -14 22 16 0 34C-22 16 -24 -14 0 -34Z" fill="${tint[i % tint.length]}" opacity="${fade.toFixed(2)}"/>`; }
+    return o;
+  };
+  const sprout = (g) => {
+    if (g < 0) return GROW[N.stage];
+    const put = (art, s, r) => art && `<g transform="translate(-2 514) rotate(${r.toFixed(1)}) scale(${s.toFixed(3)}) translate(2 -514)">${art}</g>`, e = g - PUFF;
+    if (e < 0) return put(GROW[N.stage - 1], 1 - .3 * Math.sin(Math.PI / 2 * g / PUFF), Math.sin(g / 17) * 3);
+    return put(GROW[N.stage], 1 - (N.stage > 1 ? .65 : 1) * Math.exp(-e / 125) * Math.cos(e / 78), 13 * Math.exp(-e / 280) * Math.sin(e / 88));
   };
   const showNuts = (t) => {
-    const q = (t - N.hit) / 560, p = q > 0 && q < 1 ? Math.sin(Math.PI * q) : 0, up = N.hop ? Math.sin(Math.PI * N.hop.q) : 0, walk = N.legs ? Math.sin(N.step * 2) : 0, d = N.down ? (t - N.down) / 260 : 1, dip = d < 1 && !still.matches ? Math.sin(Math.PI * d) : 0;
-    const key = [N.yaw, p * 20, up * 20, walk * 9, dip * 9, N.talk * 9, N.stage].map((v) => v.toFixed(0)).join() + N.shut;
+    const g = N.born ? t - N.born : -1, low = g < 0 ? 0 : g < PUFF ? Math.sin(Math.PI / 2 * Math.min(1, g / 230)) : 0, tall2 = g > PUFF && g < PUFF + 360 ? Math.sin(Math.PI * (g - PUFF) / 360) : 0;
+    const q = (t - N.hit) / 560, p = q > 0 && q < 1 ? Math.sin(Math.PI * q) : 0, up = N.hop ? Math.sin(Math.PI * N.hop.q) : 0, walk = Math.sin(N.step) * N.gait, d = N.down ? (t - N.down) / 260 : 1, dip = d < 1 && !still.matches ? Math.sin(Math.PI * d) : 0;
+    const key = [N.yaw, p * 20, up * 20, N.gait && N.step * 12, N.gait * 20, dip * 9, N.talk * 9, N.stage, g / 8].map((v) => v.toFixed(0)).join() + N.shut;
     if (key === N.drawn) return;
     N.drawn = key;
-    N.svg.innerHTML = `<g transform="translate(0 ${(-120 * p - Math.abs(walk) * 16).toFixed(1)}) rotate(${(walk * 3).toFixed(1)} 0 1254) translate(0 1254) scale(${(1 + .06 * dip).toFixed(3)} ${(1 - .1 * dip).toFixed(3)}) translate(0 -1254)">${TURN.nuts({ yaw: N.yaw * D, talk: N.talk, mouth: true, shut: N.shut, step: walk * .5, right: -(p + up) * .4 + walk * .14, left: (p + up) * .5 + walk * .14, top: GROW[N.stage] })}</g>`;
+    N.svg.innerHTML = `${g < PUFF ? '' : `<g transform="translate(0 ${(-120 * p - 70 * tall2).toFixed(1)})">${spark(g - PUFF, N.stage)}</g>`}<g transform="translate(0 ${(-120 * p - Math.abs(walk) * 20).toFixed(1)}) rotate(${(walk * 3 + low * Math.sin(g / 15) * 1.4).toFixed(1)} 0 1254) translate(0 1254) scale(${(1 + .06 * dip + .1 * low - .06 * tall2).toFixed(3)} ${(1 - .1 * dip - .17 * low + .1 * tall2).toFixed(3)}) translate(0 -1254)">${TURN.nuts({ yaw: N.yaw * D + walk * .09, talk: N.talk, mouth: true, shut: N.shut || low > .2, step: N.step, gait: N.gait, right: -(p + up) * .4 + walk * .26, left: (p + up) * .5 + walk * .26, top: sprout(g) })}</g>`;
   };
 
   // ───── ことばが替わるときの動き。大きい文字は1文字ずつ横に回り、長い文はふわっと替わる
@@ -309,9 +374,9 @@
     let more = move(dt, t); showNuts(t);
     if (gaze && t - gazed > 5000) gaze = null;
     for (const a of cast) {
+      if (a === pair && !still.matches) { mail(a, t); if (a.trip) { soar(a, t); more = true; } if (a.away) continue; }
       if (!a.seen) continue;
-      if (a.away) { if (a.trip) { show(a, t); more = true; } continue; }
-      const front = talker === a; a.talk = mouth(a, t); if (a.talk || a.down) more = true;
+      const front = talker === a; a.talk = mouth(a, t); if (a.talk || a.down || a.fall) more = true;
       let y = front ? 0 : a.me.look + (a.peek || 0), p = 0;
       if (gaze && !front && !still.matches) { const b = a.el.getBoundingClientRect(), dx = gaze[0] - b.left - b.width / 2, dy = gaze[1] - b.top - b.height * a.me.eye; y = a.me.turn * 1.25 * dx / (Math.abs(dx) + 190); p = cap(-22 * dy / (Math.abs(dy) + 220), -11, 14); }
       const e = still.matches ? 1 : 1 - Math.exp(-dt / 170), warm = a.on ? 1 : 0;
@@ -365,7 +430,7 @@
   // ───── 押したとき
   let talk = 0;
   const answer = { akari: () => W.bulb, robo: () => { const k = Object.keys(W.robot), on = $('.work.on'); return W.robot[on ? on.dataset.key : k[talk++ % k.length]]; }, pair: () => W.letter };
-  for (const a of cast) a.el.addEventListener('click', () => { a.hit = now(); pop({ akari: 760, robo: 440, pair: 640 }[a.kind]); if (a.away) { arrive(a, now()); a.hit = now(); } say(a, answer[a.kind](), ...head(a.el, a.kind === 'akari' ? .1 : 0)); wake(800); });
+  for (const a of cast) a.el.addEventListener('click', () => { a.hit = now(); pop({ akari: 760, robo: 440, pair: 640 }[a.kind]); if (a.away || a.trip?.kind === 'pick') { arrive(a, now()); a.hit = now(); } say(a, answer[a.kind](), ...head(a.el, { akari: .1, pair: still.matches ? 0 : .5 }[a.kind] ?? 0)); wake(800); });
   const heard = {};
   const chat = () => {
     const y = (N.at?.y ?? N.y) - 1, top = paper.getBoundingClientRect().top, spot = N.at?.el === goal ? 'end' : ['workshops', 'works', 'research'].find((id) => document.getElementById(id).getBoundingClientRect().top - top <= y) || 'top';
@@ -390,11 +455,7 @@
   // ───── 見えたもの
   const near = new IntersectionObserver((all) => { for (const x of all) { const a = cast.find((c) => c.el === x.target); if (a) { a.seen = x.isIntersecting; if (a.seen) wake(200); } } }, { rootMargin: '60px' });
   for (const a of cast) near.observe(a.el);
-  if (pair?.away) {
-    let soon = 0;
-    const arrival = new IntersectionObserver((all) => { for (const x of all) { clearTimeout(soon); if (!pair.away) arrival.unobserve(pair.el); else if (x.isIntersecting) soon = setTimeout(() => { come(pair); arrival.unobserve(pair.el); }, 180); } }, { rootMargin: '-60px 0px -12% 0px', threshold: .5 });
-    arrival.observe(pair.el); pair.el.addEventListener('focus', () => { if (pair.away) arrive(pair, now()); });
-  }
+  pair?.el.addEventListener('focus', () => { if (pair.away && !still.matches) arrive(pair, now()); });
   const drawn = new IntersectionObserver((all) => { for (const x of all) if (x.isIntersecting) { const l = lineOf.get(x.target); drawn.unobserve(x.target); l.svg.classList.add('drawn'); setTimeout(() => l.svg.classList.add('done'), 1300); } }, { rootMargin: '0px 0px -8% 0px' });
   for (const l of lines) drawn.observe(l.el);
   const middle = new IntersectionObserver((all) => { if (touch.matches) for (const x of all) call(x.target, x.isIntersecting); }, { rootMargin: '-34% 0px -40% 0px' });
@@ -404,9 +465,9 @@
   const last5 = new IntersectionObserver((all) => { for (const x of all) if (x.isIntersecting) bloom(true); }, { rootMargin: '0px 0px -40px 0px' });
   last5.observe(goal);
   function bloom(end) {
-    const to = Math.max(N.stage, end && seen.size === 3 ? 3 : seen.size - 1);
-    if (to === N.stage) return;
-    N.stage = to; N.hit = now(); wake(700);
+    const to = Math.max(N.want, end && seen.size === 3 ? 3 : seen.size - 1);
+    if (to === N.want) return;
+    N.want = to; wake(700);
   }
 
   // ───── はじまり
@@ -414,7 +475,7 @@
   addEventListener('pointermove', watch, { passive: true }); addEventListener('pointerdown', watch, { passive: true });
   addEventListener('scroll', () => wake(300), { passive: true });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
-  still.addEventListener('change', () => wake());
+  still.addEventListener('change', () => { if (pair && still.matches) arrive(pair, now()); wake(); });
   const [l0, spot] = location.hash ? read() : [memo.get('lang') || 'ja', 'top'];
   root.dataset.room = memo.get('room') || 'light';
   spell(l0 === 'en' ? 'en' : 'ja');

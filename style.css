@@ -85,6 +85,7 @@ h2{font-size:43px;line-height:1.2;padding-bottom:12px}
 .list p{margin-top:3px;font-size:15px;line-height:1.75}
 .tag{display:inline-block;border:1.3px solid var(--ink);padding:0 8px;font-size:13px;line-height:1.6;vertical-align:2px}
 .cast{display:block;position:relative;z-index:1;-webkit-tap-highlight-color:transparent}
+.cast .bird{position:absolute;left:0;top:0}
 .cast svg{display:block;width:100%;height:auto;overflow:visible;pointer-events:none;transform-origin:50% 100%;stroke-linecap:round;stroke-linejoin:round}
 .akari{width:172px;margin:0 auto -4px}
 .lamp{padding:24px 24px 26px}

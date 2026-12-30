@@ -5,17 +5,19 @@ const TURN = (() => {
   const pts = (p) => 'M' + p.map(([x, y]) => `${n(x)},${n(y)}`).join('L');
   const shape = (d, fill, w = 0, c = INK) => `<path d="${d}" fill="${fill}"${w ? ` stroke="${c}" stroke-width="${w}"` : ' stroke="none"'}/>`;
   const oval = (x, y, rx, ry, fill, w = 0) => `<ellipse cx="${n(x)}" cy="${n(y)}" rx="${n(rx)}" ry="${n(ry)}" fill="${fill}"${w ? ` stroke="${INK}" stroke-width="${w}"` : ' stroke="none"'}/>`;
+  const balls = (p, grow, dx = 0, dy = 0, k = 1) => p.map(([x, y, w]) => { const R = n(max(.5, w * k + grow)); return `M${n(x + dx * w - R)} ${n(y + dy * w)}a${R} ${R} 0 1 0 ${n(2 * R)} 0a${R} ${R} 0 1 0 ${n(-2 * R)} 0Z`; }).join('');
+  const limb = (p, light, dark, line) => shape(balls(p, line / 2), INK) + shape(balls(p, -line / 2), dark) + shape(balls(p, -line / 2, .15, -.2, .8), light);
   const bez = (a, b, c, d, t) => { const u = 1 - t; return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d; };
   const deg = PI / 180;
 
-  const HUSK = '#6e6360', EYE = '#1d1c1d', CHEEK = '#c795a5', k = .84, LINE = 10.4;
-  const side = [[0, 500], [44, 528], [82, 538], [112, 580], [160, 652], [212, 742], [236, 850], [262, 962], [256, 1030], [222, 1092], [196, 1140], [152, 1198], [48, 1199]];
+  const LIMB = '#cfd3dd', HUSK = '#6e6360', EYE = '#1d1c1d', CHEEK = '#c795a5', k = .84, LINE = 10.4;
+  const side = [[0, 506], [34, 506], [80, 530], [112, 580], [160, 652], [212, 742], [236, 850], [262, 962], [256, 1030], [222, 1092], [196, 1140], [152, 1198], [48, 1199]];
   const rows = [];
   for (let i = 0; i + 3 < side.length; i += 3) for (let j = i ? 1 : 0; j <= 22; j++) rows.push([0, 1].map((q) => bez(side[i][q], side[i + 1][q], side[i + 2][q], side[i + 3][q], j / 22)));
   const wide = (y) => { const i = max(1, rows.findIndex((r) => r[1] >= y)), a = rows[i - 1], b = rows[i]; return a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1] || 1); };
   const STRIPES = [[-46, -40, -46, 4.6, 556, 1192, .5], [-62, -64, -62, 4.6, 584, 1090, .55], [29, 33.5, 40, 8.2, 640, 1190, .55], [50, 61, 58, 5.6, 566, 1140, .5],
     [104, 106, 104, 8, 570, 1180, .5], [146, 150, 146, 5, 600, 1150, .5], [200, 198, 200, 8, 640, 1190, .5], [238, 236, 238, 5, 580, 1130, .5], [268, 264, 268, 6, 560, 1180, .5]];
-  const nuts = ({ yaw = 0, talk = 0, mouth = false, shut = false, left = 0, right = 0, step = 0, top = '', husk = HUSK } = {}) => {
+  const nuts = ({ yaw = 0, talk = 0, mouth = false, shut = false, left = 0, right = 0, step = 0, gait = 0, top = '', husk = HUSK } = {}) => {
     const c = cos(yaw), s = sin(yaw), out = sqrt(c * c + k * k * s * s);
     const edge = atan2(c, k * s), X = (a, w) => w * (sin(a) * c + k * cos(a) * s);
     const seen = (a) => { let q = a; while (q > edge + PI / 2) q -= 2 * PI; while (q < edge - PI * 1.5) q += 2 * PI; return q; };
@@ -38,10 +40,21 @@ const TURN = (() => {
     let face = [-89, 45].map((x) => stick(x, 689, (a, b, q) => oval(a, b, 15 * q, 11.5, CHEEK))).join('');
     face += [-58, 21].map((x) => stick(x, 671, (a, b, q) => (shut ? shape(`M${n(a - 14 * q)},${b + 1}Q${n(a)},${b + 13} ${n(a + 14 * q)},${b + 1}`, 'none', 8, EYE) : oval(a, b, 15 * q, 17.5, EYE)))).join('');
     if (mouth) face += stick(-18, 700, (a, b, q) => talk ? oval(a, b + 3, 10 * q, 4 + 8 * talk, EYE) : shape(`M${n(a - 13 * q)},${b - 3}Q${n(a)},${b + 12} ${n(a + 13 * q)},${b - 3}`, 'none', 7.5, EYE));
-    const arm = (sign, y, d, turn) => ({ z: -sign * s, art: `<g transform="translate(${n(sign * wide(y) * c)} ${y}) scale(${n(max(.35, c) * 100) / 100} 1) rotate(${n(turn / deg)})">${shape(d, WHITE, LINE)}</g>` });
-    const arms = [arm(-1, 764, 'M12,-17C-34,-6 -72,10 -84,38C-92,56 -96,76 -95,87C-78,84 -44,44 -4,15', left), arm(1, 764, 'M-6,-14C8,-62 40,-138 58,-154C72,-164 74,-126 66,-94C56,-54 34,0 10,26', right)];
-    const feet = [[-116, 1224 - max(0, step) * 14], [80, 1224 - max(0, -step) * 14]].map(([x, y]) => oval(x * c + 34 * s, y, 29, 30, WHITE, LINE)).join('');
-    return feet + arms.filter((a) => a.z <= .02).map((a) => a.art).join('') + top + shape(body, husk) + o + shape(body, 'none', LINE) + face + arms.filter((a) => a.z > .02).map((a) => a.art).join('');
+    const arm = (sign, y, way, turn, beat) => {
+      const ct = cos(turn), st = sin(turn), sw = beat * gait * .55, cs = cos(sw), ss = sin(sw), root = wide(y) * .97, p = [], [a, b, d, e] = way;
+      for (let i = 0; i <= 20; i++) {
+        const t = i / 20, [x0, y0, z0, w] = [0, 1, 2, 3].map((q) => bez(a[q], b[q], d[q], e[q], t)), x1 = x0 * ct - y0 * st, y1 = x0 * st + y0 * ct, y2 = y1 * cs - z0 * ss, z2 = z0 * cs + y1 * ss;
+        const X = sign * root + x1, Z = 26 + z2; p.push([X * c + Z * s, y + y2, w * (1 + (Z * c - X * s) / 2600)]);
+      }
+      return { z: -sign * s, art: limb(p, WHITE, LIMB, LINE * .92) };
+    };
+    const arms = [arm(-1, 764, [[14, 2, 0, 17], [-46, 6, 14, 26], [-82, 34, 24, 27], [-92, 84, 26, 15]], left, cos(step + PI)), arm(1, 764, [[-8, 8, 0, 19], [16, -44, 14, 27], [46, -104, 20, 28], [62, -148, 22, 15]], right, cos(step))];
+    const feet = [[-98, 0], [98, PI]].map(([x, turn]) => {
+      const f = step + turn, z = 22 + 80 * cos(f) * gait, up = max(0, -sin(f)) * gait, X = (x - 18) * c + z * s, far = z * c - x * s;
+      const wide2 = sqrt((29 * c) ** 2 + (45 * s) ** 2), y = 1224 + far * .055 - 34 * up, tip = -26 * s * (cos(f) * up * 1.3 + .5 * max(0, cos(f) - .7) * gait);
+      return { far, art: `<g transform="translate(${n(X)} ${n(y)}) rotate(${n(tip)})">${oval(0, 0, wide2, 29, LIMB, LINE)}${oval(wide2 * .13, -6, wide2 * .76, 19.5, WHITE)}</g>` };
+    }).sort((a, b) => a.far - b.far), ahead = (q) => q.far > 58;
+    return feet.filter((q) => !ahead(q)).map((q) => q.art).join('') + arms.filter((a) => a.z <= .02).map((a) => a.art).join('') + top + shape(body, husk) + o + shape(body, 'none', LINE) + feet.filter(ahead).map((q) => q.art).join('') + face + arms.filter((a) => a.z > .02).map((a) => a.art).join('');
   };
 
   const TONE = { front: '#fafafa', side: '#d5dade', under: '#bcc3c8', top: '#eceef0', screen: '#dcebf2', neck: '#8f979d', neckside: '#a9b0b5', foot: '#c4cacf', footside: '#b0b7bc' }, W = 5.4, CAM = 1700;
@@ -96,7 +109,7 @@ const TURN = (() => {
   const akari = ({ yaw = 0, talk = 0, pitch = 0, shut = false, bob = 0, glow = 0 } = {}) => {
     const c = cos(yaw), s = sin(yaw), A = 652, glass = 'M574 1086V1016C574 900 408 838 408 646A244 244 0 0 1 896 646C896 838 730 900 730 1016V1086Z';
     let o = '<g class="halo">' + oval(A, 646, 372 + 46 * glow, 372 + 46 * glow, `rgba(255,226,122,${n(2.8 + 2.4 * glow) / 10})`) + oval(A, 646, 308 + 34 * glow, 308 + 34 * glow, `rgba(255,226,122,${n(3.4 + 3 * glow) / 10})`) + '</g><g class="rays">' + INKLINE('M356 646H312M401 489L364 466M522 380L503 340M782 380L801 340M903 489L940 466M948 646H992', 13.6, '#f0a81e') + '</g>';
-    const hands = [[-290, -bob], [290, bob]].map(([x, b]) => { const z = -x * s, m = 1 + z / 1500; return { z, art: oval(A + x * c, 872 + b * 9, 40 * m, 40 * m, '#fff7dc', LINE) }; });
+    const hands = [[-290, -bob], [290, bob]].map(([x, b]) => { const z = 30 * c - x * s, m = 1 + z / 1100; return { z, art: limb([[A + x * c + 30 * s, 872 + b * 9 + z * .05, 42 * m]], '#fff9e4', '#ecd394', LINE) }; });
     o += hands.filter((h) => h.z < 0).map((h) => h.art).join('');
     o += shape('M598 1158C606 1194 628 1212 652 1212C676 1212 698 1194 706 1158Z', '#8b909c', LINE) + shape(glass, '#fff2ae', LINE);
     const w = yaw * 1.35, at = (x, y, z) => [647 + (x - 647) * cos(w) + z * sin(w), y], zig = [];
@@ -130,9 +143,10 @@ const TURN = (() => {
     return legs + left + right + box([0, 0, 0], [624, 430, 0], 52, go, PAPER, face, LINE);
   };
 
-  const DOVE = '#f3f3f3', dove = [[0, 414], [92, 414], [116, 520], [120, 628], [124, 740], [236, 850], [236, 1084], [236, 1254], [126, 1322], [0, 1322]], ring = [];
+  const DOVE = '#ffffff', SHADE = '#dde4ef', dove = [[0, 414], [92, 414], [116, 520], [120, 628], [124, 740], [236, 850], [236, 1084], [236, 1254], [126, 1322], [0, 1322]], ring = [];
   for (let i = 0; i + 3 < dove.length; i += 3) for (let j = i ? 1 : 0; j <= 18; j++) ring.push([0, 1].map((q) => bez(dove[i][q], dove[i + 1][q], dove[i + 2][q], dove[i + 3][q], j / 18)));
   const girth = (y) => { const i = max(1, ring.findIndex((r) => r[1] >= y)), a = ring[i - 1], b = ring[i]; return a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1] || 1); };
+  const dim = (A, out) => { const low = ring.filter((p) => p[1] >= 640), rim = low.map(([w, y]) => [A - w * out, y]), inn = low.map(([w, y]) => { const q = (y - 640) / 682; return [A - w * out + min(2 * w * out, 74 * sin(Math.PI * min(1, q * 1.02) * .5) * (1 - .1 * q)), y - 64 * q * q]; }).reverse(); const right = low.map(([w, y]) => [A + w * out, y]).filter((p) => p[1] > 1130); return `<path fill="${SHADE}" d="${pts([...rim, ...right.slice().reverse(), ...right.map(([x, y]) => [x, y - 64 * ((y - 1130) / 192)]), ...inn])}Z"/>`; };
   const hato = ({ yaw = 0, pitch = 0, turn = yaw * 1.35, shut = false, letter = null } = {}) => {
     const A = 652, K = .86, c = cos(yaw), s = sin(yaw), out = sqrt(c * c + K * K * s * s), h = letter ? yaw : turn;
     const back = sin(yaw - 115 * deg), T = (r, y) => `${n(A + r * back)} ${y}`;
@@ -140,28 +154,29 @@ const TURN = (() => {
     const body = pts(ring.map(([w, y]) => [A + w * out, y]).concat(ring.slice().reverse().map(([w, y]) => [A - w * out, y]))) + 'Z';
     let toes = '';
     for (const x of [-74, 74]) { const X = A + x * c + 30 * s; toes += `M${n(X)} 1306V1424`; for (const a of [-62, 0, 62]) toes += `M${n(X)} 1424L${n(X + 54 * sin(a * deg + yaw))} ${n(1424 + 14 + 24 * cos(a * deg + yaw))}`; }
-    let o = INKLINE(toes, 27.2) + INKLINE(toes, 9.6, '#f29a6a') + shape(tail, 'none', LINE * 1.7) + shape(body, 'none', LINE * 1.7) + shape(tail, DOVE) + shape(body, DOVE);
+    let o = INKLINE(toes, 27.2) + INKLINE(toes, 9.6, '#f29a6a') + shape(tail, 'none', LINE * 1.7) + shape(body, 'none', LINE * 1.7) + shape(tail, SHADE) + shape(body, DOVE) + dim(A, out) + shape(body, 'none');
     if (back < -.62) o += INKLINE(`M${T(312, 1240)}L${T(230, 1231)}M${T(270, 1265)}L${T(198, 1256)}`, 8);
     const curve = (p, w, v) => { let d = '', pen = false; for (const [x, y] of p) { const R = girth(y), a = Math.asin(max(-1, min(1, x / R))), see = cos(a) * cos(v) - K * sin(a) * sin(v); if (see > .06) { d += `${pen ? 'L' : 'M'}${n(A + R * (sin(a) * cos(v) + K * cos(a) * sin(v)))} ${n(y + (y < 700 ? up : 0))}`; pen = true; } else pen = false; } return INKLINE(d, w); };
     const up = -70 * sin(pitch), q2 = (a, b, e) => Array.from({ length: 9 }, (_, i) => { const t = i / 8, u = 1 - t; return [0, 1].map((k2) => u * u * a[k2] + 2 * u * t * b[k2] + t * t * e[k2]); });
-    for (const g of [-1, 1]) o += curve(q2([132 * g, 900], [132 * g, 990], [66 * g, 1024]), 8.8, yaw) + curve(q2([86 * g, 494], [55 * g, 503], [24 * g, 512]), 12, h) + on(A, girth(540), h, K, A + 46 * g, 540, shut ? lid(A + 46 * g, 540, 17, 16) : eye(A + 46 * g, 540, 15, 19), up);
+    for (const g of [-1, 1]) o += curve(q2([132 * g, 900], [132 * g, 990], [66 * g, 1024]), 8.8, yaw) + curve(q2([84 * g, 502], [54 * g, 500], [24 * g, 502]), 12, h) + on(A, girth(540), h, K, A + 46 * g, 540, shut ? lid(A + 46 * g, 540, 17, 16) : eye(A + 46 * g, 540, 15, 19), up);
     const R = girth(640), z = R * K, base = A + z * sin(h), wide2 = 30 * max(.55, cos(h)), tip = A + (z + (letter ? 80 : 52)) * sin(h);
     const beak = shape(`M${n(base - wide2)} ${n(640 + up)}Q${n(base + 12 * sin(h))} ${n(616 + up)} ${n(base + wide2)} ${n(640 + up)}L${n(tip)} ${n(708 + up)}Z`, '#f29a6a', 8.8);
     return o + (letter ? tegami({ ...letter, yaw, dx: 14 + 150 * s }) : '') + beak;
   };
   const SOAR = 'M516 664C552 620 574 566 560 516C546 460 474 452 424 494C384 528 352 578 322 618L128 640C76 612 18 574 -36 546C-84 524 -130 548 -124 604C-118 652 -96 690 -58 722C4 774 60 824 120 866C190 908 300 902 388 868C458 838 500 760 516 664Z';
   const FAN = 'M322 700C344 640 366 560 352 470C334 350 250 214 92 190C74 188 70 206 76 226C66 250 66 274 80 300C52 318 44 346 62 384C36 408 34 440 54 474C64 540 84 610 122 660C176 716 262 726 322 700Z';
-  const fly = ({ flap = 1, tilt = 0, sway = 0, turn = 0, letter = {} } = {}) => {
+  const fly = ({ flap = 1, tilt = 0, sway = 0, turn = 0, letter = null } = {}) => {
     const w = max(.06, abs(flap)) * (flap < 0 ? -.72 : 1), fan = FAN.replace(/(-?\d+) (-?\d+)/g, (_, x, y) => `${x} ${n(640 + (y - 640) * w)}`);
     const edge = (d) => shape(d, 'none', LINE * 1.7);
+    const belly = `<path fill="${SHADE}" d="M-120 600C-118 652 -96 690 -58 722C4 774 60 824 120 866C190 908 300 902 388 868C440 846 478 802 500 750C440 806 340 836 236 814C130 790 40 716 -40 650C-70 626 -100 606 -120 600Z"/>` + shape(SOAR, 'none');
     const lines = INKLINE('M-86 586L-14 640M-62 566L18 620M-78 654L-8 690', 8);
     const bird = flap > 0
-      ? edge(fan) + edge(SOAR) + shape(SOAR, DOVE) + shape(fan, DOVE) + lines
-      : edge(SOAR) + shape(SOAR, DOVE) + lines + edge(fan) + shape(fan, DOVE);
-    const face = INKLINE('M462 526L508 546', 12) + eye(497, 572, 13, 18);
+      ? edge(fan) + edge(SOAR) + shape(SOAR, DOVE) + belly + shape(fan, DOVE) + lines
+      : edge(SOAR) + shape(SOAR, DOVE) + belly + lines + edge(fan) + shape(fan, SHADE);
+    const face = INKLINE('M468 535H514', 12) + eye(497, 572, 13, 18);
     const beak = shape('M494 640Q520 616 546 634L536 706Q524 716 512 706Z', '#f29a6a', 8.8) + oval(512, 634, 17, 13, DOVE, 8.8);
     const go = `translate(${n(120 * turn)} 0) rotate(${n(tilt)} 520 660) translate(${n(520 * turn * .5)} 0) scale(${n((1 - turn * .5) * 100) / 100} 1)`;
-    return `<g transform="${go}">${bird}${face}</g><g transform="rotate(${n(sway)} 520 690)">${tegami({ ...letter, dx: 14 })}</g><g transform="${go}">${beak}</g>`;
+    return `<g transform="${go}">${bird}${face}</g>${letter ? `<g transform="rotate(${n(sway)} 520 690)">${tegami({ ...letter, dx: 14 })}</g>` : ''}<g transform="${go}">${beak}</g>`;
   };
   return { nuts, robo, akari, tegami, hato, fly, BOX: { nuts: '-335 440 670 822', robo: '-198 -372 396 384', akari: '270 264 764 964', tegami: '170 560 960 610', hato: '270 392 764 1086', pair: '150 392 1010 1086' } };
 })();

@@ -82,7 +82,7 @@ const WORDS = {
       seedLabel: '案内役に声をかける',
       bulbPic: '電球のエージェント',
       robotPic: '小さなロボットのエージェント',
-      letterPic: '鳩にくわえられた、手紙のエージェント',
+      letterPic: '手紙のエージェント',
     },
 
     nuts: {
@@ -190,7 +190,7 @@ const WORDS = {
       seedLabel: 'Talk to the guide',
       bulbPic: 'An agent shaped like a light bulb',
       robotPic: 'A small robot agent',
-      letterPic: 'An agent shaped like a letter, held in a pigeon’s beak',
+      letterPic: 'An agent shaped like a letter',
     },
 
     nuts: {
