@@ -174,6 +174,74 @@
     N.svg.innerHTML = `<g transform="translate(0 ${(-120 * p - Math.abs(walk) * 16).toFixed(1)}) rotate(${(walk * 3).toFixed(1)} 0 1254)">${TURN.nuts({ yaw: N.yaw * D, mouth: true, shut: N.shut, step: walk * .5, right: -(p + up) * .4 + walk * .14, left: (p + up) * .5 + walk * .14, top: GROW[N.stage] })}</g>`;
   };
 
+  // ───── ことばが替わるときの動き。大きい文字は1文字ずつ横に回り、長い文はふわっと替わる
+  const BIG = 'h1>[data-t=name],.motto>[data-t],h2>[data-t],h3>[data-t],.lead,.way b', SOFT = '.kana,.of,.photo>span,.way>span,.way i,.row>p,.row>ul,.lamp dl,.work p,.code,.told>p,.links,#lang';
+  const BLOCK = '.who>h1,.who>.of,.photo,.hero .in>.rule,.motto,.way,h2,.part>.in>.rule,.lead,.two>div>*,.first,.cols>div>*,.shop>div>*,.end>.rule,.git,.links';
+  const K = +new URLSearchParams(location.search).get('turn') || 0;
+  let turning = null;
+  const letters = (el) => {
+    const out = [], walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), r = document.createRange();
+    for (let n; (n = walk.nextNode());) { let i = 0; for (const c of n.data) { const z = i + c.length; if (c.trim()) { r.setStart(n, i); r.setEnd(n, z); const b = r.getBoundingClientRect(); out.push({ c, x: b.left, y: b.top, w: b.width, h: b.height }); } i = z; } }
+    return out;
+  };
+  const inView = (b) => b.height > 0 && b.bottom > 30 && b.top < innerHeight + 30;
+  const relang = (to) => {
+    turning?.();
+    const lively = !still.matches && !document.hidden && typeof paper.animate === 'function' && K > 0, rect = (el) => el.getBoundingClientRect();
+    const blocks = $$(BLOCK).map((el) => ({ el, was: rect(el) })), hold = scrollY > 4 ? blocks.filter((b) => b.was.height > 4 && b.was.top > 60).sort((a, b) => a.was.top - b.was.top)[0] : null, seed = N.at ? rect(N.at.el).top : null;
+    const big = lively ? $$(BIG).map((el) => { const was = rect(el); return { el, was, old: inView(was) ? letters(el) : [] }; }) : [];
+    const soft = lively ? $$(SOFT).map((el) => { const was = rect(el); return { el, was, copy: inView(was) ? el.cloneNode(true) : null }; }) : [];
+    root.style.overflowAnchor = 'none';
+    spell(to);
+    if (hold) scrollTo({ top: scrollY + rect(hold.el).top - hold.was.top, behavior: 'instant' });
+    S.y = scrollY; S.v = 0; S.calm = now() + 700;
+    measure();
+    if (!lively) { root.style.overflowAnchor = ''; return; }
+    const jobs = [], undo = [], run = (el, frames, delay, duration, easing) => jobs.push(el.animate(frames, { delay: delay * K, duration: duration * K, easing, fill: 'both' }));
+    let end = 620, timer = 0;
+    const done = () => {
+      if (turning !== done) return;
+      turning = null; clearTimeout(timer);
+      for (const a of jobs) a.cancel();
+      for (const f of undo) f();
+      root.style.overflowAnchor = ''; measure(); wake();
+    };
+    turning = done;
+    try {
+      const shift = new Map(), at = (el) => shift.get(el?.closest(BLOCK)) || 0, slide = 'cubic-bezier(.35,.05,.2,1)';
+      for (const b of blocks) { const is = rect(b.el), d = b.was.top - is.top; if (b.was.height && Math.abs(d) > .5 && Math.abs(d) < innerHeight * .7 && (inView(b.was) || inView(is))) shift.set(b.el, d); }
+      for (const g of big) { g.is = rect(g.el); g.new = g.old.length || inView(g.is) ? letters(g.el) : []; }
+      for (const f of soft) f.is = rect(f.el);
+      const drop = seed === null || !N.at || N.hop ? 0 : seed - rect(N.at.el).top;
+      for (const el of shift.keys()) if (getComputedStyle(el).position === 'static') { el.style.position = 'relative'; undo.push(() => { el.style.position = ''; if (!el.getAttribute('style')) el.removeAttribute('style'); }); }
+
+      const open = big.filter((g) => g.new.length), first = Math.min(...open.flatMap((g) => [g.was.top, g.is.top]).filter((y) => y > 30), innerHeight);
+      for (const g of open) { g.set = document.createElement('em'); g.set.className = 'turn'; g.set.setAttribute('aria-hidden', 'true'); g.el.classList.add('turning'); g.el.append(g.set); undo.push(() => { g.set.remove(); g.el.classList.remove('turning'); if (!g.el.className) g.el.removeAttribute('class'); }); }
+      for (const f of soft) {
+        if (!f.copy) continue;
+        for (const x of [f.copy, ...$$('[id]', f.copy)]) x.removeAttribute('id');
+        f.copy.setAttribute('aria-hidden', 'true'); f.copy.inert = true; f.copy.classList.add('ghost'); f.copy.style.width = `${f.was.width + .5}px`; f.el.after(f.copy); undo.push(() => f.copy.remove());
+      }
+      for (const g of open) g.from = rect(g.set);
+      for (const f of soft) if (f.copy) f.from = rect(f.copy);
+
+      for (const g of open) {
+        const d = at(g.el), all = [...g.old, ...g.new], left = Math.min(...all.map((c) => c.x)), wide = Math.max(1, Math.max(...all.map((c) => c.x + c.w)) - left), pace = Math.min(1.7, 560 / wide);
+        const put = (c, dy) => { const b = document.createElement('b'); b.textContent = c.c; b.style.cssText = `left:${(c.x - g.from.left).toFixed(2)}px;top:${(c.y - dy - g.from.top).toFixed(2)}px;width:${c.w.toFixed(2)}px;height:${c.h.toFixed(2)}px;line-height:${c.h.toFixed(2)}px`; g.set.append(b); return b; };
+        const turn = (deg) => `perspective(10em) rotateY(${deg}deg)`, wait = (c, dy) => cap((c.y - dy - first) * .5, 0, 420) + (c.x + c.w / 2 - left) * pace;
+        for (const c of g.old) run(put(c, d), [{ transform: turn(0), opacity: 1 }, { transform: turn(75), opacity: 1, offset: .8 }, { transform: turn(90), opacity: 0 }], wait(c, d), 230, 'ease-in');
+        for (const c of g.new) { const t = wait(c, 0) + 230; run(put(c, 0), [{ transform: turn(-90), opacity: 0 }, { transform: turn(-75), opacity: 1, offset: .12 }, { transform: turn(14), opacity: 1, offset: .75 }, { transform: turn(0), opacity: 1 }], t, 440, 'ease-out'); end = Math.max(end, t + 440); }
+      }
+      for (const f of soft) {
+        if (f.copy) { f.copy.style.left = `${(f.was.left - f.from.left).toFixed(2)}px`; f.copy.style.top = `${(f.was.top - at(f.copy.parentElement) - f.from.top).toFixed(2)}px`; run(f.copy, [{ opacity: 1 }, { opacity: 0 }], 0, 260, 'ease-out'); }
+        if (f.copy || inView(f.is)) run(f.el, [{ opacity: 0 }, { opacity: 1 }], 160, 460, 'ease-out');
+      }
+      for (const [el, d] of shift) run(el, [{ transform: `translateY(${d.toFixed(1)}px)` }, { transform: 'none' }], 0, 600, slide);
+      if (Math.abs(drop) > .5 && Math.abs(drop) < innerHeight * .7) run(N.el, [{ translate: `0 ${drop.toFixed(1)}px` }, { translate: '0 0' }], 0, 600, slide);
+    } catch { done(); return; }
+    timer = setTimeout(done, end * K + 80);
+  };
+
   // ───── ひとことの吹き出し。はじめと、押したときだけ
   const box = $('#say'); let shut = 0;
   const hush = () => { clearTimeout(shut); box.classList.remove('up'); };
@@ -272,7 +340,7 @@
   const visit = (name, smooth) => { const el = document.getElementById(name); if (el && el.matches('section')) { S.calm = now() + 1500; el.scrollIntoView({ behavior: smooth && !still.matches ? 'smooth' : 'auto', block: 'start' }); } };
   const note = (hash, way = 'pushState') => { try { history[way](null, '', hash); } catch { } };
   document.addEventListener('click', (e) => { const a = e.target.closest('[data-to]'); if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); note(address(a.dataset.to)); visit(a.dataset.to, true); if (a.dataset.to !== 'top') { const h = $(`#${a.dataset.to} h2`); h.tabIndex = -1; h.focus({ preventScroll: true }); } });
-  $('#lang').addEventListener('click', () => { const y = scrollY / root.scrollHeight; spell(lang === 'ja' ? 'en' : 'ja'); memo.set('lang', lang); note(address(read()[1]), 'replaceState'); hush(); measure(); scrollTo({ top: y * root.scrollHeight, behavior: 'auto' }); wake(); });
+  $('#lang').addEventListener('click', () => { const [, name] = read(); hush(); relang(lang === 'ja' ? 'en' : 'ja'); memo.set('lang', lang); note(address(name), 'replaceState'); wake(); });
   addEventListener('hashchange', () => { const [l, name] = read(); if (l !== lang) { spell(l); measure(); } visit(name, false); wake(); });
 
   // ───── 見えたもの
@@ -304,7 +372,8 @@
   N.greet = N.first = spot === 'top';
   measure();
   if (spot !== 'top') visit(spot, false);
-  new ResizeObserver(() => { measure(); wake(); }).observe(paper);
+  let across = innerWidth;
+  new ResizeObserver(() => { if (turning && innerWidth === across) return; across = innerWidth; turning?.(); measure(); wake(); }).observe(paper);
   document.fonts?.ready.then(() => { measure(); if (spot !== 'top') visit(spot, false); wake(); });
   if (still.matches && N.greet) { N.greet = false; wake(); setTimeout(hello, 60); }
   addEventListener('pagehide', () => memo.set('met', 'yes'));
