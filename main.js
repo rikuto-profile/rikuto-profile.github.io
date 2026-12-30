@@ -68,7 +68,10 @@
     for (const el of $$('[data-t]')) el.innerHTML = page(el.dataset.t);
     for (const el of $$('[data-label]')) el.setAttribute('aria-label', page(el.dataset.label).replace(/<[^>]*>/g, ''));
     for (const el of $$('[data-to]')) el.setAttribute('href', address(el.dataset.to));
-    $('#papers').innerHTML = WORDS.papers.length ? WORDS.papers.map((p) => `<span>${safe(p.authors)}${lang === 'ja' ? '「' : ' “'}${/^https?:/.test(p.link || '') ? `<a href="${safe(p.link)}" target="_blank" rel="noopener">${safe(p.title)}</a>` : safe(p.title)}${lang === 'ja' ? '」' : '” '}${safe(p.venue)}, ${safe(p.year)}</span>`).join('<br>') : page('noPapers');
+    $('#papers').innerHTML = WORDS.papers.map((p) => {
+      const q = to === 'en' ? { ...p, ...p.en } : p, name = phrases(safe(q.title || q.venue)), more = q.title ? [q.venue, q.pages].filter(Boolean).join(to === 'ja' ? '、' : ', ') : '';
+      return `<li><span class="year">${safe(p.year)}</span><div><b>${/^https?:/.test(p.link || '') ? `<a href="${safe(p.link)}" target="_blank" rel="noopener">${name}</a>` : name}</b>${p.planned ? ` <i class="tag">${page('planned')}</i>` : ''}${q.authors ? `<p>${phrases(safe(q.authors))}</p>` : ''}${more ? `<p class="soft">${phrases(safe(more))}</p>` : ''}</div></li>`;
+    }).join('') || `<li>${page('noPapers')}</li>`;
     label();
   };
 
@@ -175,8 +178,8 @@
   };
 
   // ───── ことばが替わるときの動き。大きい文字は1文字ずつ横に回り、長い文はふわっと替わる
-  const BIG = 'h1>[data-t=name],.motto>[data-t],h2>[data-t],h3>[data-t],.lead,.way b', SOFT = '.kana,.of,.photo>span,.way>span,.way i,.row>p,.row>ul,.lamp dl,.work p,.code,.told>p,.links,#lang';
-  const BLOCK = '.who>h1,.who>.of,.photo,.hero .in>.rule,.motto,.way,h2,.part>.in>.rule,.lead,.two>div>*,.first,.cols>div>*,.shop>div>*,.end>.rule,.git,.links';
+  const BIG = 'h1>[data-t=name],.motto>[data-t],h2>[data-t],h3>[data-t],.lead,.way b', SOFT = '.kana,.of,.photo>span,.way>span,.way i,.row>p,.row>ul,.lamp dl,.list ul,.work p,.code,.told>p,.links,#lang';
+  const BLOCK = '.who>h1,.who>.of,.photo,.hero .in>.rule,.motto,.way,h2,.part>.in>.rule,.lead,.two>div>*,.list>h3,.list>.rule,.list>ul,.first,.cols>div>*,.shop>div>*,.end>.rule,.git,.links';
   let turning = null;
   const letters = (el) => {
     const out = [], walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), r = document.createRange();

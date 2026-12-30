@@ -1,6 +1,6 @@
 // サイトの文とセリフ。ja が日本語、en が英語。| と <wbr> は、折り返してよい場所
 const WORDS = {
-  papers: [],
+  papers: [{"year":2027,"venue":"HAIシンポジウム2027","planned":true,"en":{"venue":"HAI Symposium 2027"}}],
 
   ja: {
     stage: '学部3年',
@@ -69,10 +69,11 @@ const WORDS = {
       study: 'いまの研究',
       studyText: 'パソコンやスマホの<wbr>画面の中にいる<wbr>エージェントと、<wbr>人との<wbr>コミュニケーションや<wbr>関係を<wbr>研究しています。<wbr>エージェントを<wbr>実際に<wbr>つくりながら、<wbr>考えています。',
       studyMore: 'くわしい中身は、<wbr>発表できるように<wbr>なってから載せます。',
-      fields: '分野',
+      fields: '興味のある分野',
       venues: '興味のある学会',
       venueList: '<span>HAIシンポジウム</span><span>人工知能学会</span><span>日本認知科学会</span>',
-      papers: '論文',
+      papers: '論文・発表',
+      planned: '予定',
       noPapers: 'まだありません。<wbr>出たら、ここに並べます。',
       seedLabel: '案内役に声をかける',
       bulbPic: '電球のエージェント',
@@ -167,10 +168,11 @@ const WORDS = {
       study: 'Current research',
       studyText: 'I study communication and relationships between people and agents that live on computer and phone screens. I work on it by actually building agents.',
       studyMore: 'I will add the details once they can be presented.',
-      fields: 'Fields',
+      fields: 'Fields I am interested in',
       venues: 'Conferences I am interested in',
       venueList: '<span>HAI Symposium</span><span>The Japanese Society for Artificial Intelligence</span><span>Japanese Cognitive Science Society</span>',
-      papers: 'Papers',
+      papers: 'Papers and presentations',
+      planned: 'Planned',
       noPapers: 'None yet. They will be listed here.',
       seedLabel: 'Talk to the guide',
       bulbPic: 'An agent shaped like a light bulb',
