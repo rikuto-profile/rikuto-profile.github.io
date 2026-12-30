@@ -177,7 +177,6 @@
   // ───── ことばが替わるときの動き。大きい文字は1文字ずつ横に回り、長い文はふわっと替わる
   const BIG = 'h1>[data-t=name],.motto>[data-t],h2>[data-t],h3>[data-t],.lead,.way b', SOFT = '.kana,.of,.photo>span,.way>span,.way i,.row>p,.row>ul,.lamp dl,.work p,.code,.told>p,.links,#lang';
   const BLOCK = '.who>h1,.who>.of,.photo,.hero .in>.rule,.motto,.way,h2,.part>.in>.rule,.lead,.two>div>*,.first,.cols>div>*,.shop>div>*,.end>.rule,.git,.links';
-  const K = +new URLSearchParams(location.search).get('turn') || 0;
   let turning = null;
   const letters = (el) => {
     const out = [], walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), r = document.createRange();
@@ -185,12 +184,14 @@
     return out;
   };
   const inView = (b) => b.height > 0 && b.bottom > 30 && b.top < innerHeight + 30;
+  const K = +new URLSearchParams(location.search).get('turn') || 0;
   const relang = (to) => {
     turning?.();
     const lively = !still.matches && !document.hidden && typeof paper.animate === 'function' && K > 0, rect = (el) => el.getBoundingClientRect();
     const blocks = $$(BLOCK).map((el) => ({ el, was: rect(el) })), hold = scrollY > 4 ? blocks.filter((b) => b.was.height > 4 && b.was.top > 60).sort((a, b) => a.was.top - b.was.top)[0] : null, seed = N.at ? rect(N.at.el).top : null;
     const big = lively ? $$(BIG).map((el) => { const was = rect(el); return { el, was, old: inView(was) ? letters(el) : [] }; }) : [];
-    const soft = lively ? $$(SOFT).map((el) => { const was = rect(el); return { el, was, copy: inView(was) ? el.cloneNode(true) : null }; }) : [];
+    const text = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect?.().width || rect(el).width; };
+    const soft = lively ? $$(SOFT).map((el) => { const was = rect(el); return { el, was, w: el.matches('.of') ? text(el) : was.width, copy: inView(was) ? el.cloneNode(true) : null }; }) : [];
     root.style.overflowAnchor = 'none';
     spell(to);
     if (hold) scrollTo({ top: scrollY + rect(hold.el).top - hold.was.top, behavior: 'instant' });
@@ -220,7 +221,7 @@
       for (const f of soft) {
         if (!f.copy) continue;
         for (const x of [f.copy, ...$$('[id]', f.copy)]) x.removeAttribute('id');
-        f.copy.setAttribute('aria-hidden', 'true'); f.copy.inert = true; f.copy.classList.add('ghost'); f.copy.style.width = `${f.was.width + .5}px`; f.el.after(f.copy); undo.push(() => f.copy.remove());
+        f.copy.setAttribute('aria-hidden', 'true'); f.copy.inert = true; f.copy.classList.add('ghost'); f.copy.style.width = `${f.w + .5}px`; f.el.after(f.copy); undo.push(() => f.copy.remove());
       }
       for (const g of open) g.from = rect(g.set);
       for (const f of soft) if (f.copy) f.from = rect(f.copy);
