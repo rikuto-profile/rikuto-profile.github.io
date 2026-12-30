@@ -46,7 +46,7 @@
   };
   const ink = (l, t = 0) => {
     const r = noise(l.seed), push = l.bend ? (x) => sag(l, x, t) : null;
-    l.path.setAttribute('d', l.box ? side(r, 0, 0, l.w, 0, true, push) + side(r, l.w, 0, l.w, l.h) + side(r, l.w, l.h, 0, l.h) + side(r, 0, l.h, 0, 0) + 'Z' : side(r, 0, 8, l.w, 8, true, push));
+    l.path.setAttribute('d', l.box ? side(r, 0, 0, l.w, 0, true, l.bend?.foot ? null : push) + side(r, l.w, 0, l.w, l.h) + side(r, l.w, l.h, 0, l.h, false, l.bend?.foot ? push : null) + side(r, 0, l.h, 0, 0) + 'Z' : side(r, 0, 8, l.w, 8, true, push));
   };
   const lineOf = new Map(lines.map((l) => [l.el, l]));
   const shiver = (el) => { if (still.matches) return; for (const l of [lineOf.get(el), ...$$('.rule,.frame', el).map((x) => lineOf.get(x))]) if (l) l.boil = now() + 420; wake(500); };
@@ -77,104 +77,132 @@
 
   // ───── 待っている3人。カーソルのほうを向き、呼ばれると答える
   const CAST = {
-    akari: { turn: 26, eye: .38, look: -14, draw: (a, p, w) => TURN.akari({ yaw: a.yaw * D, pitch: a.pitch * D, shut: a.shut, bob: w * 2 + p * 4, glow: -1 + 1.5 * a.warm + p * .4 }) },
-    robo: { turn: 34, eye: .4, look: -24, draw: (a, p) => TURN.robo({ yaw: a.yaw * D, pitch: a.pitch * D - p * .2, roll: -a.yaw * D * .1, shut: a.shut }) },
-    pair: { turn: 25, eye: .3, look: 18, draw: (a, p, w) => TURN.hato({ yaw: a.yaw * D, pitch: a.pitch * D * .4, shut: a.shut, letter: { shut: a.shut2, wave: w * .05 - (p * .5 + a.warm * .28) } }) },
+    akari: { turn: 26, eye: .38, look: -14, draw: (a, p, w) => TURN.akari({ talk: a.talk, yaw: a.yaw * D, pitch: a.pitch * D, shut: a.shut, bob: w * 2 + p * 4, glow: -1 + 1.5 * a.warm + p * .4 }) },
+    robo: { turn: 34, eye: .4, look: -24, draw: (a, p) => TURN.robo({ talk: a.talk, yaw: a.yaw * D, pitch: a.pitch * D - p * .2, roll: -a.yaw * D * .1, shut: a.shut }) },
+    pair: { turn: 25, eye: .3, look: 18, draw: (a, p, w) => TURN.hato({ yaw: a.yaw * D, pitch: a.pitch * D * .4, shut: a.shut, letter: { talk: a.talk, shut: a.shut2, wave: w * .05 - (p * .5 + a.warm * .28) } }) },
   };
   const cast = $$('.cast').map((el, i) => {
     const kind = el.dataset.who, me = CAST[kind];
     el.innerHTML = `<svg viewBox="${TURN.BOX[kind]}" aria-hidden="true"></svg>`;
-    return { el, kind, me, i, svg: el.firstChild, yaw: me.look, pitch: 0, warm: 0, on: false, seen: false, hit: -1e9, shut: false, shut2: false, drawn: '' };
+    return { el, kind, me, i, svg: el.firstChild, yaw: me.look, pitch: 0, warm: 0, on: false, seen: false, hit: -1e9, shut: false, shut2: false, talk: 0, drawn: '' };
   });
   const who = (kind) => cast.find((a) => a.kind === kind);
   const show = (a, t) => {
+    if (a.away) return soar(a, t);
     const q = (t - a.hit) / 640, p = q > 0 && q < 1 ? Math.sin(Math.PI * q) : 0, w = still.matches ? 0 : Math.sin(t / 900 + a.i);
-    const key = [a.yaw, a.pitch, a.warm * 30, p * 30, a.kind === 'robo' ? 0 : w * 3].map((v) => v.toFixed(1)).join() + a.shut + a.shut2;
+    const key = [a.yaw, a.pitch, a.warm * 30, p * 30, a.kind === 'robo' ? 0 : w * 3].map((v) => v.toFixed(1)).join() + a.shut + a.shut2 + a.talk.toFixed(1);
     if (key !== a.drawn) { a.drawn = key; a.svg.innerHTML = a.me.draw(a, p, w); }
+    if (a.down) { const d = (t - a.down) / 380; a.svg.style.transform = d < 1 ? `scale(${(1 + .05 * Math.sin(Math.PI * d)).toFixed(3)},${(1 - .09 * Math.sin(Math.PI * d)).toFixed(3)})` : ''; if (d >= 1) a.down = 0; }
   };
 
+  const pair = who('pair');
+  const soar = (a, t) => {
+    if (!a.trip) return;
+    const { from, T, x, y } = a.trip, q = Math.min(1, (t - from) / T), left = 1 - q, beat = Math.cos((t - from) / 1000 * Math.PI * 2 * (2.9 + 1.3 * q)), near = cap((q - .78) / .2, 0, 1);
+    if (q === 1) { arrive(a, t); return; }
+    a.svg.style.transform = `translate(${(x * left * left).toFixed(1)}px,${(y * left ** 1.5 + beat * 5 * Math.min(1, left * 3)).toFixed(1)}px)`; a.svg.style.visibility = 'visible';
+    a.svg.innerHTML = TURN.fly({ flap: beat * .85 + .15, tilt: 5 * (1 - near) - 15 * Math.sin(Math.PI * Math.min(1, near)) * .9, sway: (4 * Math.sin((t - from) / 260) + 5 * near) * Math.min(1, left * 6), turn: .6 * cap((q - .87) / .13, 0, 1), letter: { shut: a.shut2, swing: .25 * Math.sin((t - from) / 260) * Math.min(1, left * 4) } });
+  };
+  const arrive = (a, t) => {
+    a.away = false; a.trip = null; a.yaw = 0; a.drawn = ''; a.svg.style.transform = a.svg.style.visibility = '';
+    if (still.matches) return;
+    a.down = t; show(a, t); wake(900);
+    const l = lines.find((l) => l.el === a.el.nextElementSibling); if (l && l.w) l.bend = { x: l.w / 2, a: 8, t };
+  };
+  const come = (a) => {
+    if (!a.away || a.trip) return;
+    const r = a.el.getBoundingClientRect(), x = -(r.right + 24);
+    a.trip = { from: now(), T: cap(1250 + -x * .9, 1500, 2100), x, y: -cap(innerHeight * .3, 120, 250) }; wake(400);
+  };
+  if (pair && !still.matches) { pair.away = true; pair.svg.innerHTML = pair.me.draw(pair, 0, 0); pair.svg.style.visibility = 'hidden'; }
+
   // ───── 案内役の種。ページの線と枠が足場
-  const N = { el: $('#nuts'), x: 0, y: 0, yaw: 0, size: 78, at: null, hop: null, step: 0, legs: 0, stage: 0, shut: false, hit: -1e9, drawn: '', ready: false };
+  const N = { el: $('#nuts'), x: 0, y: 0, yaw: 0, size: 78, at: null, hop: null, down: 0, talk: 0, step: 0, legs: 0, stage: 0, shut: false, hit: -1e9, drawn: '', ready: false };
   N.el.innerHTML = `<svg viewBox="${TURN.BOX.nuts}" aria-hidden="true"></svg>`; N.svg = N.el.firstChild;
   let spots = [], lure = null, gaze = null, gazed = 0, frame = 0, busy = 0, last = 0, wide = 0;
   const seen = new Set(), goal = $('.end .rule');
-  let told = false;
+  let told = false, talker = null, talkTill = 0;
 
   const measure = () => {
     const b = paper.getBoundingClientRect(); wide = b.width;
     for (const l of lines) { const r = l.el.getBoundingClientRect(); if (Math.abs(r.width - l.w) > .5 || Math.abs(r.height - l.h) > .5) { l.w = r.width; l.h = r.height; if (l.w) ink(l); l.path.style.setProperty('--d', (7 / Math.max(60, 2 * (l.w + l.h))).toFixed(4)); } }
     N.size = N.el.getBoundingClientRect().width || 78;
-    spots = $$('[data-perch]').filter((el) => !el.hasAttribute(innerWidth < 760 ? 'data-wide' : 'data-narrow')).map((el) => {
-      const r = el.getBoundingClientRect(), [a, z] = el.dataset.perch.split(' ').map(Number), half = N.size * .62;
-      const word = /^H[23]$/.test(el.previousElementSibling?.tagName) && $('span', el.previousElementSibling), low = word ? word.getBoundingClientRect().right - b.left + half + 6 : half;
+    const stand = (el, at, foot) => {
+      const r = el.getBoundingClientRect(), [a, z] = at.split(' ').map(Number), half = N.size * .62;
+      const word = !foot && /^H[23]$/.test(el.previousElementSibling?.tagName) && $('span', el.previousElementSibling), low = word ? word.getBoundingClientRect().right - b.left + half + 6 : half;
       const x = (q) => cap(Math.max(low, r.left - b.left + r.width * q), half, wide - half * .9);
-      return { el, line: lineOf.get(el), left: r.left - b.left, y: r.top - b.top, a: x(a), z: x(z) };
-    }).filter((s) => s.line && s.line.w).sort((p, q) => p.y - q.y);
-    if (N.at) { const same = spots.find((s) => s.el === N.at.el); if (same) { N.at = same; if (!N.hop) { N.x = cap(N.x, Math.min(same.a, same.z), Math.max(same.a, same.z)); N.y = same.y; } } else N.at = null; }
+      return { el, foot, line: lineOf.get(el), left: r.left - b.left, y: (foot ? r.bottom : r.top) - b.top, a: x(a), z: x(z) };
+    };
+    spots = [...$$('[data-perch]').filter((el) => !el.hasAttribute(innerWidth < 760 ? 'data-wide' : 'data-narrow')).map((el) => stand(el, el.dataset.perch, false)),
+      ...$$('[data-foot]').filter((el) => innerWidth < 760 || !/narrow/.test(el.dataset.foot)).map((el) => stand(el, el.dataset.foot, true))].filter((s) => s.line && s.line.w).sort((p, q) => p.y - q.y);
+    if (N.at) { const same = spots.find((s) => s.el === N.at.el && s.foot === N.at.foot); if (same) { N.at = same; if (!N.hop) { N.x = cap(N.x, Math.min(same.a, same.z), Math.max(same.a, same.z)); N.y = same.y; } } else N.at = null; }
   };
-  const S = { y: scrollY, t: 0, v: 0, way: 1, turn: 0, calm: 0 };
+  const S = { y: scrollY, t: 0, v: 0, way: 1, turn: 0, calm: 0, fast: false };
   const feel = (t) => {
     const ms = t - S.t, d = scrollY - S.y; S.t = t; S.y = scrollY;
     if (ms <= 0) return;
-    S.v += ((ms < 120 ? cap(d / ms, -6, 6) : 0) - S.v) * (1 - Math.exp(-ms / 90)); if (Math.abs(S.v) < .004) S.v = 0;
+    { const v = ms < 120 ? cap(d / ms, -6, 6) : 0; S.v += (v - S.v) * (1 - Math.exp(-ms / (Math.abs(v) > Math.abs(S.v) ? 28 : 90))); } if (Math.abs(S.v) < .004) S.v = 0;
+    S.fast = t < S.calm || Math.abs(S.v) > (S.fast ? 1.6 : 2.6);
     S.turn = d * S.way < 0 ? S.turn + Math.abs(d) : d ? 0 : S.turn; if (S.turn > 24) { S.way = -S.way; S.turn = 0; }
   };
   const tall = () => N.size * [1.26, 1.44, 1.64, 1.72][N.stage];
   const view = () => { const top = -paper.getBoundingClientRect().top; return { top, high: top + 62 + tall(), low: top + innerHeight - 4 }; };
   const choose = () => {
-    const H = innerHeight, { top, high, low } = view(), far = Math.max(1, root.scrollHeight - H), near = cap((scrollY - far + H * .6) / (H * .6), 0, 1);
-    const base = top + H * (.62 + .36 * near), calm = now() < S.calm, lead = still.matches || calm ? 0 : cap(S.v * 460, -H * .42, H * .42), line = base + lead;
+    const H = innerHeight, { top, high, low } = view(), far = Math.max(1, root.scrollHeight - H), near = cap((scrollY - far + H * .6) / (H * .6), 0, 1), v = S.v;
+    const base = top + H * (.62 + .36 * near), lead = still.matches ? 0 : cap(v * 460, -H * .42, H * .42), line = base + lead;
     if (N.first && scrollY < 24 && spots[0]) return { s: spots[0], x: spots[0].a };
     N.first = false;
+    const on = N.at && N.at.y > high && N.at.y < low ? N.at : null;
+    if (N.at && !still.matches && ((talker === N && on) || S.fast)) return { s: N.at, x: N.x };
     if (lure) { const s = spots.find((p) => p.el === lure); if (s && s.y > high && s.y < top + H) return { s, x: (s.a + s.z) / 2 }; }
-    const from = high + (lead > 0 ? lead : lead * .15), to = low + (lead < 0 ? lead : lead * .15), open = spots.filter((s) => s.y > from && s.y < to);
-    let s = open.filter((p) => p.y <= line).pop() || open[0] || (!calm && N.at && N.at.y > high && N.at.y < low ? N.at : null) || (S.way > 0 ? spots.find((p) => p.y > from) : spots.filter((p) => p.y < to).pop()) || spots.filter((p) => p.y <= base).pop() || spots[0];
+    const from = high + (lead > 0 ? lead : lead * .15), to = low + (lead < 0 ? lead : lead * .15), open = spots.filter((p) => p.y > from && p.y < to);
+    let s = open.filter((p) => p.y <= line).pop() || open[0] || on || N.at || spots.filter((p) => p.y <= base).pop() || spots[0];
     if (!s) return null;
-    const slack = S.v ? H * .4 : 0;
-    if (!calm && N.at && s !== N.at && N.at.y > high - (S.way < 0 ? slack : 0) && N.at.y < low + (S.way > 0 ? slack : 0) && (spots.indexOf(s) - spots.indexOf(N.at)) * S.way < 0) s = N.at;
+    if (on && s !== on && (spots.indexOf(s) - spots.indexOf(on)) * S.way < 0) s = on;
+    if (s === N.at && !on) return { s, x: N.x };
     const next = spots[spots.indexOf(s) + 1], q = next ? cap((base - s.y) / Math.max(1, next.y - s.y), 0, 1) : 1;
     return { s, x: s.a + (s.z - s.a) * q };
   };
   const place = () => { const k = N.size / 670; N.el.style.transform = `translate(${(N.x - N.size / 2).toFixed(1)}px,${(N.y - 814 * k).toFixed(1)}px)`; };
-  const land = (s, t) => { if (s.line && !still.matches) { s.line.bend = { x: N.x - s.left, a: 7, t }; wake(900); } };
+  const land = (s, t) => { if (s.line && !still.matches) { s.line.bend = { x: N.x - s.left, a: 7, t, foot: s.foot }; wake(900); } };
 
   const move = (dt, t) => {
     feel(t);
-    const to = choose();
-    if (!to) return false;
-    if (to.s !== N.at) {
-      const first = !N.at; N.at = to.s; hush();
-      if (still.matches || first) { N.x = to.x; N.y = to.s.y; N.hop = null; if (first && !still.matches && scrollY < 40) { N.y = -40; N.hop = { x: to.x, y: -40, X: to.x, q: 0, T: 620, up: 0 }; } } else {
-        const gap = Math.hypot(to.x - N.x, to.s.y - N.y);
-        N.hop = { x: N.x, y: N.y, X: to.x, q: 0, T: cap((400 + gap * .5) / (1 + Math.abs(S.v) * .6), 300, 860), up: (44 + Math.min(70, Math.abs(to.x - N.x) * .12)) / (1 + Math.abs(S.v) * 2), out: N.y < view().high - tall() * .5 };
+    const { high, low } = view();
+    let aim = 0, go = false, to = null;
+    if (!N.hop) {
+      to = choose(); if (!to) return false;
+      if (to.s !== N.at) {
+        const first = !N.at, gap = first ? 0 : Math.hypot(to.x - N.x, to.s.y - N.y); N.at = to.s; if (talker === N) hush();
+        if (still.matches || first) { N.x = to.x; N.y = to.s.y; if (first && !still.matches && scrollY < 40) { N.y = -40; N.hop = { x: to.x, y: -40, X: to.x, q: 0, T: 620, up: 0, start: true }; } }
+        else N.hop = { x: N.x, y: N.y, X: to.x, q: 0, T: cap((400 + gap * .5) / (1 + Math.abs(S.v) * .6), 300, 860), up: (44 + Math.min(70, Math.abs(to.x - N.x) * .12)) / (1 + Math.abs(S.v) * 2), out: N.y < high - tall() * .5 };
       }
     }
-    let aim = 0, go = false;
     if (N.hop) {
-      const h = N.hop, Y = N.at.y; h.q = Math.min(1, h.q + dt / h.T);
-      const q = h.q, { high, low } = view(), roof = high - (h.out ? tall() * 1.1 * Math.max(0, 1 - q * 3) : 0);
-      const from = h.T === 620 && h.y === -40 ? h.y : cap(h.y, roof, Math.max(roof, low)), c = Math.min(from, Y) - h.up * 2;
+      const h = N.hop; h.q = Math.min(1, h.q + dt / h.T);
+      const q = h.q, roof = high - (h.out ? tall() * 1.1 * Math.max(0, 1 - q * 3) : 0), Y = N.at.y;
+      const from = h.start ? h.y : cap(h.y, roof, Math.max(roof, low)), c = Math.min(from, Y) - 2 * (h.start ? h.up : Math.min(h.up, Math.max(6, Math.min(from, Y) - roof + tall() * .12)));
       N.x = h.x + (h.X - h.x) * q; N.y = (1 - q) * (1 - q) * from + 2 * q * (1 - q) * c + q * q * Y;
-      if (from !== -40) N.y = cap(N.y, roof, Math.max(roof, low));
       aim = cap((h.X - h.x) * .4, -34, 34); N.legs = 0; go = true;
-      if (q === 1 && Math.abs(N.y - Y) < 1.5) { N.hop = null; land(N.at, t); if (N.greet) { N.greet = false; hello(); } }
+      if (q === 1) { N.hop = null; N.down = t; land(N.at, t); wake(400); if (N.greet) { N.greet = false; hello(); } else if (N.asked) { N.asked = false; chat(); } }
     } else {
-      const dx = to.x - N.x, sink = N.at.line ? sag(N.at.line, N.x - N.at.left, t) : 0;
-      if (Math.abs(dx) > 1.5 && !still.matches) { const v = cap(Math.abs(dx) * 5, 24, 210) * dt / 1000; N.x += Math.sign(dx) * Math.min(v, Math.abs(dx)); N.step += v / N.size * 9; N.legs = 1; aim = Math.sign(dx) * 32; go = true; if (Math.abs(dx) > 90) hush(); } else { if (still.matches) N.x = to.x; N.legs = 0; }
+      const dx = to.x - N.x, sink = N.at.line && !!N.at.line.bend?.foot === N.at.foot ? sag(N.at.line, N.x - N.at.left, t) : 0;
+      if (Math.abs(dx) > 1.5 && !still.matches) { const v = cap(Math.abs(dx) * 5, 24, 210) * dt / 1000; N.x += Math.sign(dx) * Math.min(v, Math.abs(dx)); N.step += v / N.size * 9; N.legs = 1; aim = Math.sign(dx) * 32; go = true; } else { if (still.matches) N.x = to.x; N.legs = 0; }
       N.y = N.at.y + sink;
       if (N.stage === 3 && !told && N.at.el === goal && t - N.hit > 500) { told = true; nutsSay(W.nuts.bloom, 6500); }
     }
-    if (!go) { const b = paper.getBoundingClientRect(); aim = gaze ? cap((gaze[0] - b.left - N.x) / 9, -30, 30) : 0; }
+    if (!go && talker !== N) { const b = paper.getBoundingClientRect(); aim = gaze ? cap((gaze[0] - b.left - N.x) / 9, -30, 30) : 0; }
     N.yaw += (aim - N.yaw) * (1 - Math.exp(-dt / 130));
+    N.talk = mouth(N, t);
     place();
-    return go || Math.abs(aim - N.yaw) > .6;
+    return go || Math.abs(aim - N.yaw) > .6 || N.talk > 0;
   };
   const showNuts = (t) => {
-    const q = (t - N.hit) / 560, p = q > 0 && q < 1 ? Math.sin(Math.PI * q) : 0, up = N.hop ? Math.sin(Math.PI * N.hop.q) : 0, walk = N.legs ? Math.sin(N.step * 2) : 0;
-    const key = [N.yaw, p * 20, up * 20, walk * 9, N.stage].map((v) => v.toFixed(0)).join() + N.shut;
+    const q = (t - N.hit) / 560, p = q > 0 && q < 1 ? Math.sin(Math.PI * q) : 0, up = N.hop ? Math.sin(Math.PI * N.hop.q) : 0, walk = N.legs ? Math.sin(N.step * 2) : 0, d = N.down ? (t - N.down) / 260 : 1, dip = d < 1 && !still.matches ? Math.sin(Math.PI * d) : 0;
+    const key = [N.yaw, p * 20, up * 20, walk * 9, dip * 9, N.talk * 9, N.stage].map((v) => v.toFixed(0)).join() + N.shut;
     if (key === N.drawn) return;
     N.drawn = key;
-    N.svg.innerHTML = `<g transform="translate(0 ${(-120 * p - Math.abs(walk) * 16).toFixed(1)}) rotate(${(walk * 3).toFixed(1)} 0 1254)">${TURN.nuts({ yaw: N.yaw * D, mouth: true, shut: N.shut, step: walk * .5, right: -(p + up) * .4 + walk * .14, left: (p + up) * .5 + walk * .14, top: GROW[N.stage] })}</g>`;
+    N.svg.innerHTML = `<g transform="translate(0 ${(-120 * p - Math.abs(walk) * 16).toFixed(1)}) rotate(${(walk * 3).toFixed(1)} 0 1254) translate(0 1254) scale(${(1 + .06 * dip).toFixed(3)} ${(1 - .1 * dip).toFixed(3)}) translate(0 -1254)">${TURN.nuts({ yaw: N.yaw * D, talk: N.talk, mouth: true, shut: N.shut, step: walk * .5, right: -(p + up) * .4 + walk * .14, left: (p + up) * .5 + walk * .14, top: GROW[N.stage] })}</g>`;
   };
 
   // ───── ことばが替わるときの動き。大きい文字は1文字ずつ横に回り、長い文はふわっと替わる
@@ -190,7 +218,7 @@
   const relang = (to) => {
     turning?.();
     const lively = !still.matches && !document.hidden && typeof paper.animate === 'function', rect = (el) => el.getBoundingClientRect();
-    const blocks = $$(BLOCK).map((el) => ({ el, was: rect(el) })), hold = scrollY > 4 ? blocks.filter((b) => b.was.height > 4 && b.was.top > 60).sort((a, b) => a.was.top - b.was.top)[0] : null, seed = N.at ? rect(N.at.el).top : null;
+    const blocks = $$(BLOCK).map((el) => ({ el, was: rect(el) })), hold = scrollY > 4 ? blocks.filter((b) => b.was.height > 4 && b.was.top > 60).sort((a, b) => a.was.top - b.was.top)[0] : null, seed = N.at?.el ? rect(N.at.el).top : null;
     const big = lively ? $$(BIG).map((el) => { const was = rect(el); return { el, was, old: inView(was) ? letters(el) : [] }; }) : [];
     const text = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect?.().width || rect(el).width; };
     const soft = lively ? $$(SOFT).map((el) => { const was = rect(el); return { el, was, w: el.matches('.of') ? text(el) : was.width, copy: inView(was) ? el.cloneNode(true) : null }; }) : [];
@@ -247,8 +275,11 @@
 
   // ───── ひとことの吹き出し。はじめと、押したときだけ
   const box = $('#say'); let shut = 0;
-  const hush = () => { clearTimeout(shut); box.classList.remove('up'); };
-  const say = (words, x, y, ms = 4600) => {
+  const hush = () => { clearTimeout(shut); box.classList.remove('up'); if (talker) { talker.talk = 0; talker = null; wake(900); } };
+  const mouth = (a, t) => a === talker && t < talkTill && !still.matches ? .15 + .85 * Math.abs(Math.sin(t / 95)) : 0;
+  const say = (by, words, x, y, ms = 4600) => {
+    if (talker) talker.talk = 0;
+    talker = by; talkTill = now() + cap(words.replace(/<[^>]*>|\|/g, '').length * (lang === 'ja' ? 85 : 42), 500, 2200); wake(1200);
     box.classList.remove('beside'); box.style.maxWidth = '';
     box.innerHTML = phrases(words);
     const photo = $('.photo')?.getBoundingClientRect(), of = $('.of')?.getBoundingClientRect(), left = paper.getBoundingClientRect();
@@ -263,7 +294,7 @@
   };
   const head = (el, down = 0) => { const r = el.getBoundingClientRect(), b = paper.getBoundingClientRect(); return [r.left + r.width / 2 - b.left, r.top - b.top + r.height * down]; };
   const nutsSay = (words, ms) => {
-    say(words, N.x, N.at.y - N.size * [1.24, 1.42, 1.62, 1.7][N.stage], ms);
+    say(N, words, N.x, N.at.y - N.size * [1.24, 1.42, 1.62, 1.7][N.stage], ms);
     const room = N.x - N.size * .62 - 24, beside = wide < 760 && room > 200;
     box.classList.toggle('beside', beside); if (beside) box.style.maxWidth = `${Math.min(250, room)}px`;
     if (beside) box.style.transform = `translate(${Math.max(10, N.x - N.size * .62 - 12 - box.offsetWidth).toFixed(0)}px,${(N.at.y - box.offsetHeight - 6).toFixed(0)}px)`;
@@ -273,14 +304,16 @@
   // ───── 動かす。何も動いていないときは、止まっている
   function wake(ms = 900) { busy = Math.max(busy, now() + ms); if (!frame && !document.hidden) { last = now(); frame = requestAnimationFrame(tick); } }
   function tick(t) {
-    frame = 0;
+    frame = -1;
     const dt = Math.min(50, Math.max(1, t - last)); last = t;
     let more = move(dt, t); showNuts(t);
     if (gaze && t - gazed > 5000) gaze = null;
     for (const a of cast) {
       if (!a.seen) continue;
-      let y = a.me.look + (a.peek || 0), p = 0;
-      if (gaze && !still.matches) { const b = a.el.getBoundingClientRect(), dx = gaze[0] - b.left - b.width / 2, dy = gaze[1] - b.top - b.height * a.me.eye; y = a.me.turn * 1.25 * dx / (Math.abs(dx) + 190); p = cap(-22 * dy / (Math.abs(dy) + 220), -11, 14); }
+      if (a.away) { if (a.trip) { show(a, t); more = true; } continue; }
+      const front = talker === a; a.talk = mouth(a, t); if (a.talk || a.down) more = true;
+      let y = front ? 0 : a.me.look + (a.peek || 0), p = 0;
+      if (gaze && !front && !still.matches) { const b = a.el.getBoundingClientRect(), dx = gaze[0] - b.left - b.width / 2, dy = gaze[1] - b.top - b.height * a.me.eye; y = a.me.turn * 1.25 * dx / (Math.abs(dx) + 190); p = cap(-22 * dy / (Math.abs(dy) + 220), -11, 14); }
       const e = still.matches ? 1 : 1 - Math.exp(-dt / 170), warm = a.on ? 1 : 0;
       y = cap(y, -a.me.turn, a.me.turn);
       a.yaw += (y - a.yaw) * e; a.pitch += (p - a.pitch) * e; a.warm += (warm - a.warm) * (still.matches ? 1 : 1 - Math.exp(-dt / 130));
@@ -291,7 +324,7 @@
       if (l.bend) { if (t - l.bend.t > 850) l.bend = null; ink(l, t); more = true; }
       if (l.boil) { const k = t < l.boil ? Math.ceil((l.boil - t) / 85) : 0; if (k !== l.beat) { l.beat = k; l.seed = l.i + 1 + k * 97; ink(l, t); } if (!k) { l.boil = 0; l.beat = -1; } more = true; }
     }
-    if ((more || t < busy) && !document.hidden) frame = requestAnimationFrame(tick);
+    frame = (more || t < busy) && !document.hidden ? requestAnimationFrame(tick) : 0;
   }
   const blink = () => {
     if (!document.hidden && !still.matches) {
@@ -332,8 +365,16 @@
   // ───── 押したとき
   let talk = 0;
   const answer = { akari: () => W.bulb, robo: () => { const k = Object.keys(W.robot), on = $('.work.on'); return W.robot[on ? on.dataset.key : k[talk++ % k.length]]; }, pair: () => W.letter };
-  for (const a of cast) a.el.addEventListener('click', () => { a.hit = now(); pop({ akari: 760, robo: 440, pair: 640 }[a.kind]); say(answer[a.kind](), ...head(a.el, a.kind === 'akari' ? .1 : 0)); wake(800); });
-  N.el.addEventListener('click', () => { N.hit = now(); pop(700); nutsSay([N.at?.el.closest('#research') ? W.nuts.atResearch : W.nuts.desk, W.nuts.sprout, W.nuts.bud, W.nuts.bloom][N.stage]); wake(700); });
+  for (const a of cast) a.el.addEventListener('click', () => { a.hit = now(); pop({ akari: 760, robo: 440, pair: 640 }[a.kind]); if (a.away) { arrive(a, now()); a.hit = now(); } say(a, answer[a.kind](), ...head(a.el, a.kind === 'akari' ? .1 : 0)); wake(800); });
+  const heard = {};
+  const chat = () => {
+    const y = (N.at?.y ?? N.y) - 1, top = paper.getBoundingClientRect().top, spot = N.at?.el === goal ? 'end' : ['workshops', 'works', 'research'].find((id) => document.getElementById(id).getBoundingClientRect().top - top <= y) || 'top';
+    const news = N.stage && heard.stage !== N.stage ? [0, W.nuts.sprout, W.nuts.bud, W.nuts.bloom][N.stage] : null, list = W.nuts.talk[spot];
+    if (news) { heard.stage = N.stage; if (N.stage === 3) told = true; }
+    const i = heard[spot] || 0; if (!news) heard[spot] = i + 1;
+    nutsSay(news || list[i % list.length], 5200);
+  };
+  N.el.addEventListener('click', () => { N.hit = now(); pop(700); if (N.hop) N.asked = true; else chat(); wake(700); });
 
   $('#room').addEventListener('click', () => { const to = root.dataset.room === 'dark' ? 'light' : 'dark'; root.dataset.room = to; memo.set('room', to); label(); });
   $('#sound').addEventListener('click', () => { loud = !loud; memo.set('sound', loud ? 'on' : 'off'); label(); pop(); });
@@ -349,6 +390,11 @@
   // ───── 見えたもの
   const near = new IntersectionObserver((all) => { for (const x of all) { const a = cast.find((c) => c.el === x.target); if (a) { a.seen = x.isIntersecting; if (a.seen) wake(200); } } }, { rootMargin: '60px' });
   for (const a of cast) near.observe(a.el);
+  if (pair?.away) {
+    let soon = 0;
+    const arrival = new IntersectionObserver((all) => { for (const x of all) { clearTimeout(soon); if (!pair.away) arrival.unobserve(pair.el); else if (x.isIntersecting) soon = setTimeout(() => { come(pair); arrival.unobserve(pair.el); }, 180); } }, { rootMargin: '-60px 0px -12% 0px', threshold: .5 });
+    arrival.observe(pair.el); pair.el.addEventListener('focus', () => { if (pair.away) arrive(pair, now()); });
+  }
   const drawn = new IntersectionObserver((all) => { for (const x of all) if (x.isIntersecting) { const l = lineOf.get(x.target); drawn.unobserve(x.target); l.svg.classList.add('drawn'); setTimeout(() => l.svg.classList.add('done'), 1300); } }, { rootMargin: '0px 0px -8% 0px' });
   for (const l of lines) drawn.observe(l.el);
   const middle = new IntersectionObserver((all) => { if (touch.matches) for (const x of all) call(x.target, x.isIntersecting); }, { rootMargin: '-34% 0px -40% 0px' });

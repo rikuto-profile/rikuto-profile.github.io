@@ -88,8 +88,13 @@ const WORDS = {
     nuts: {
       hello: ['こんにちは〜！', 'ようこそ、|中島のプロフィールサイトです。'],
       again: ['おかえりなさい〜！', 'また会えて、うれしいです。'],
-      desk: 'どこを見ますか？',
-      atResearch: 'ここで、|待っていますね。',
+      talk: {
+        top: ['どこを見ますか？', '気になるところを、|押してみてくださいね。', '下まで、|一緒に行きますよ。'],
+        research: ['気になることは、|ありましたか？', 'あの電球も、|押すと話してくれますよ。', 'ゆっくり|見ていってくださいね。'],
+        works: ['どの作品が、|気になりましたか？', 'ロボットにも、|話しかけてみてください。', '下にも、|まだつづきますよ。'],
+        workshops: ['この手紙は、|鳩が運んでくれました。', '手紙も、|押すと話してくれますよ。', 'もう少しで、|いちばん下です。'],
+        end: ['ここまで来てくれて、|ありがとうございます！', '上にもどるときも、|一緒に行きますよ。'],
+      },
       sprout: '芽が出ました！',
       bud: 'つぼみがつきました！',
       bloom: '全部、見てくれたんですね！|うれしくて、咲きました。',
@@ -191,8 +196,13 @@ const WORDS = {
     nuts: {
       hello: ['Hello!', 'Welcome to |Rikuto Nakajima’s |profile site.'],
       again: ['Welcome back!', 'It’s so good |to see you again.'],
-      desk: 'Where would you |like to look?',
-      atResearch: 'I’ll wait |right here.',
+      talk: {
+        top: ['Where would you |like to look?', 'Press anything |that catches your eye.', 'I’ll come with you, |all the way down.'],
+        research: ['Did anything |catch your eye?', 'The light bulb talks too, |if you press it.', 'Take all the time |you like.'],
+        works: ['Which one |caught your eye?', 'Try talking |to the robot, too.', 'There’s more |further down.'],
+        workshops: ['The pigeon brought |this letter here.', 'The letter talks too, |if you press it.', 'We’re almost |at the bottom.'],
+        end: ['Thank you |for coming this far!', 'I’ll come with you |on the way back up, too.'],
+      },
       sprout: 'I’ve sprouted!',
       bud: 'I have a bud!',
       bloom: 'You’ve seen everything! |I’m so happy, I bloomed.',

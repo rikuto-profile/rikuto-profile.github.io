@@ -15,7 +15,7 @@ const TURN = (() => {
   const wide = (y) => { const i = max(1, rows.findIndex((r) => r[1] >= y)), a = rows[i - 1], b = rows[i]; return a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1] || 1); };
   const STRIPES = [[-46, -40, -46, 4.6, 556, 1192, .5], [-62, -64, -62, 4.6, 584, 1090, .55], [29, 33.5, 40, 8.2, 640, 1190, .55], [50, 61, 58, 5.6, 566, 1140, .5],
     [104, 106, 104, 8, 570, 1180, .5], [146, 150, 146, 5, 600, 1150, .5], [200, 198, 200, 8, 640, 1190, .5], [238, 236, 238, 5, 580, 1130, .5], [268, 264, 268, 6, 560, 1180, .5]];
-  const nuts = ({ yaw = 0, mouth = false, shut = false, left = 0, right = 0, step = 0, top = '', husk = HUSK } = {}) => {
+  const nuts = ({ yaw = 0, talk = 0, mouth = false, shut = false, left = 0, right = 0, step = 0, top = '', husk = HUSK } = {}) => {
     const c = cos(yaw), s = sin(yaw), out = sqrt(c * c + k * k * s * s);
     const edge = atan2(c, k * s), X = (a, w) => w * (sin(a) * c + k * cos(a) * s);
     const seen = (a) => { let q = a; while (q > edge + PI / 2) q -= 2 * PI; while (q < edge - PI * 1.5) q += 2 * PI; return q; };
@@ -37,7 +37,7 @@ const TURN = (() => {
     };
     let face = [-89, 45].map((x) => stick(x, 689, (a, b, q) => oval(a, b, 15 * q, 11.5, CHEEK))).join('');
     face += [-58, 21].map((x) => stick(x, 671, (a, b, q) => (shut ? shape(`M${n(a - 14 * q)},${b + 1}Q${n(a)},${b + 13} ${n(a + 14 * q)},${b + 1}`, 'none', 8, EYE) : oval(a, b, 15 * q, 17.5, EYE)))).join('');
-    if (mouth) face += stick(-18, 700, (a, b, q) => shape(`M${n(a - 13 * q)},${b - 3}Q${n(a)},${b + 12} ${n(a + 13 * q)},${b - 3}`, 'none', 7.5, EYE));
+    if (mouth) face += stick(-18, 700, (a, b, q) => talk ? oval(a, b + 3, 10 * q, 4 + 8 * talk, EYE) : shape(`M${n(a - 13 * q)},${b - 3}Q${n(a)},${b + 12} ${n(a + 13 * q)},${b - 3}`, 'none', 7.5, EYE));
     const arm = (sign, y, d, turn) => ({ z: -sign * s, art: `<g transform="translate(${n(sign * wide(y) * c)} ${y}) scale(${n(max(.35, c) * 100) / 100} 1) rotate(${n(turn / deg)})">${shape(d, WHITE, LINE)}</g>` });
     const arms = [arm(-1, 764, 'M12,-17C-34,-6 -72,10 -84,38C-92,56 -96,76 -95,87C-78,84 -44,44 -4,15', left), arm(1, 764, 'M-6,-14C8,-62 40,-138 58,-154C72,-164 74,-126 66,-94C56,-54 34,0 10,26', right)];
     const feet = [[-116, 1224 - max(0, step) * 14], [80, 1224 - max(0, -step) * 14]].map(([x, y]) => oval(x * c + 34 * s, y, 29, 30, WHITE, LINE)).join('');
@@ -92,7 +92,8 @@ const TURN = (() => {
     return q > .16 ? `<g transform="matrix(${n(q * 100) / 100} 0 0 1 ${n(axis + R * (sin(a) * c + deep * cos(a) * s) - q * x)} ${n(dy)})">${art}</g>` : '';
   };
 
-  const akari = ({ yaw = 0, pitch = 0, shut = false, bob = 0, glow = 0 } = {}) => {
+  const yell = (x, y, w, h) => `M${x - w} ${y}Q${x} ${y - 5} ${x + w} ${y}Q${x + w - 3} ${n(y + h)} ${x} ${n(y + h)}Q${x - w + 3} ${n(y + h)} ${x - w} ${y}Z`;
+  const akari = ({ yaw = 0, talk = 0, pitch = 0, shut = false, bob = 0, glow = 0 } = {}) => {
     const c = cos(yaw), s = sin(yaw), A = 652, glass = 'M574 1086V1016C574 900 408 838 408 646A244 244 0 0 1 896 646C896 838 730 900 730 1016V1086Z';
     let o = '<g class="halo">' + oval(A, 646, 372 + 46 * glow, 372 + 46 * glow, `rgba(255,226,122,${n(2.8 + 2.4 * glow) / 10})`) + oval(A, 646, 308 + 34 * glow, 308 + 34 * glow, `rgba(255,226,122,${n(3.4 + 3 * glow) / 10})`) + '</g><g class="rays">' + INKLINE('M356 646H312M401 489L364 466M522 380L503 340M782 380L801 340M903 489L940 466M948 646H992', 13.6, '#f0a81e') + '</g>';
     const hands = [[-290, -bob], [290, bob]].map(([x, b]) => { const z = -x * s, m = 1 + z / 1500; return { z, art: oval(A + x * c, 872 + b * 9, 40 * m, 40 * m, '#fff7dc', LINE) }; });
@@ -107,12 +108,12 @@ const TURN = (() => {
     for (let i = 0; i < 15; i++) { const a = i * 24 * deg + yaw * 1.3, x = (q) => n(A + 76 * sin(q)); if (cos(a) > .22 && cos(a + .15) > .22) screw += `M${x(a)} 1144L${x(a + .15)} 1103`; }
     o += INKLINE(screw, 7.2);
     const R = 178, up = -R * sin(pitch) * .62, put = (x, y, art) => on(A, sqrt(R * R - (y - 650) ** 2), yaw, 1, x, y, art, up);
-    o += [602, 702].map((x) => put(x, 634, shut ? lid(x, 640, 20, 19) : eye(x, 634, 20, 31, '#c98a1f'))).join('') + [560, 744].map((x) => put(x, 692, oval(x, 692, 23, 15, '#f49a8c'))).join('') + put(652, 700, INKLINE('M626 688Q652 718 678 688'));
+    o += [602, 702].map((x) => put(x, 634, shut ? lid(x, 640, 20, 19) : eye(x, 634, 20, 31, '#c98a1f'))).join('') + [560, 744].map((x) => put(x, 692, oval(x, 692, 23, 15, '#f49a8c'))).join('') + put(652, 700, talk ? shape(yell(652, 690, 24, 12 + 18 * talk), INK) : INKLINE('M626 688Q652 718 678 688'));
     return o + hands.filter((h) => h.z >= 0).map((h) => h.art).join('');
   };
 
   const PAPER = { front: '#fbfaff', side: '#e2deec', under: '#d3cedf', top: '#f0edf7' };
-  const tegami = ({ yaw = 0, pitch = 0, roll = 0, shut = false, wave = 0, swing = 0, dx = 0, dy = 0 } = {}) => {
+  const tegami = ({ yaw = 0, talk = 0, pitch = 0, roll = 0, shut = false, wave = 0, swing = 0, dx = 0, dy = 0 } = {}) => {
     const A = 638, M = 891, t = spin(yaw, pitch, roll), go = (p) => { const q = t(p); return [A + dx + q[0], M + dy + q[1], q[2]]; }, c = cos(yaw), s = sin(yaw);
     const tube = (d, w) => INKLINE(d, w + LINE * 2) + INKLINE(d, w, '#fbfaff');
     const hang = (x, y, art, a = 0) => { const p = go([x, y, 0]); return `<g transform="translate(${n(p[0])} ${n(p[1])}) scale(${n(max(.4, c) * 100) / 100} 1) rotate(${n(a / deg)})">${art}</g>`; };
@@ -124,7 +125,7 @@ const TURN = (() => {
       const o = put(0, 0, z), x = put(1, 0, z), y = put(0, 1, z), m = [x[0] - o[0], x[1] - o[1], y[0] - o[0], y[1] - o[1]].map((v) => +v.toFixed(4));
       return `<g transform="matrix(${m.join(' ')} ${n(o[0] - m[0] * A - m[2] * M)} ${n(o[1] - m[1] * A - m[3] * M)})">` + shape('M344 696Q362 676 392 676H884Q914 676 932 696L690 944Q638 992 586 944Z', '#ece3fa', LINE)
         + shape('M868 776C824 744 812 716 832 700C848 688 864 698 868 712C872 698 888 688 904 700C924 716 912 744 868 776Z', '#f07f86', 8.8) + INKLINE(lash(0) + lash(1), 8)
-        + (shut ? lid(584, 806, 20, 19) + lid(692, 806, 20, 19) : eye(586, 804, 19, 29, '#8a5fb8') + eye(690, 804, 19, 29, '#8a5fb8')) + oval(552, 860, 22, 14, '#f49a8c') + oval(724, 860, 22, 14, '#f49a8c') + INKLINE('M612 854Q638 884 664 854') + '</g>';
+        + (shut ? lid(584, 806, 20, 19) + lid(692, 806, 20, 19) : eye(586, 804, 19, 29, '#8a5fb8') + eye(690, 804, 19, 29, '#8a5fb8')) + oval(552, 860, 22, 14, '#f49a8c') + oval(724, 860, 22, 14, '#f49a8c') + (talk ? shape(yell(638, 856, 24, 12 + 18 * talk), INK) : INKLINE('M612 854Q638 884 664 854')) + '</g>';
     };
     return legs + left + right + box([0, 0, 0], [624, 430, 0], 52, go, PAPER, face, LINE);
   };
@@ -148,6 +149,20 @@ const TURN = (() => {
     const beak = shape(`M${n(base - wide2)} ${n(640 + up)}Q${n(base + 12 * sin(h))} ${n(616 + up)} ${n(base + wide2)} ${n(640 + up)}L${n(tip)} ${n(708 + up)}Z`, '#f29a6a', 8.8);
     return o + (letter ? tegami({ ...letter, yaw, dx: 14 + 150 * s }) : '') + beak;
   };
-  return { nuts, robo, akari, tegami, hato, BOX: { nuts: '-335 440 670 822', robo: '-198 -372 396 384', akari: '270 264 764 964', tegami: '170 560 960 610', hato: '270 392 764 1086', pair: '150 392 1010 1086' } };
+  const SOAR = 'M516 664C552 620 574 566 560 516C546 460 474 452 424 494C384 528 352 578 322 618L128 640C76 612 18 574 -36 546C-84 524 -130 548 -124 604C-118 652 -96 690 -58 722C4 774 60 824 120 866C190 908 300 902 388 868C458 838 500 760 516 664Z';
+  const FAN = 'M322 700C344 640 366 560 352 470C334 350 250 214 92 190C74 188 70 206 76 226C66 250 66 274 80 300C52 318 44 346 62 384C36 408 34 440 54 474C64 540 84 610 122 660C176 716 262 726 322 700Z';
+  const fly = ({ flap = 1, tilt = 0, sway = 0, turn = 0, letter = {} } = {}) => {
+    const w = max(.06, abs(flap)) * (flap < 0 ? -.72 : 1), fan = FAN.replace(/(-?\d+) (-?\d+)/g, (_, x, y) => `${x} ${n(640 + (y - 640) * w)}`);
+    const edge = (d) => shape(d, 'none', LINE * 1.7);
+    const lines = INKLINE('M-86 586L-14 640M-62 566L18 620M-78 654L-8 690', 8);
+    const bird = flap > 0
+      ? edge(fan) + edge(SOAR) + shape(SOAR, DOVE) + shape(fan, DOVE) + lines
+      : edge(SOAR) + shape(SOAR, DOVE) + lines + edge(fan) + shape(fan, DOVE);
+    const face = INKLINE('M462 526L508 546', 12) + eye(497, 572, 13, 18);
+    const beak = shape('M494 640Q520 616 546 634L536 706Q524 716 512 706Z', '#f29a6a', 8.8) + oval(512, 634, 17, 13, DOVE, 8.8);
+    const go = `translate(${n(120 * turn)} 0) rotate(${n(tilt)} 520 660) translate(${n(520 * turn * .5)} 0) scale(${n((1 - turn * .5) * 100) / 100} 1)`;
+    return `<g transform="${go}">${bird}${face}</g><g transform="rotate(${n(sway)} 520 690)">${tegami({ ...letter, dx: 14 })}</g><g transform="${go}">${beak}</g>`;
+  };
+  return { nuts, robo, akari, tegami, hato, fly, BOX: { nuts: '-335 440 670 822', robo: '-198 -372 396 384', akari: '270 264 764 964', tegami: '170 560 960 610', hato: '270 392 764 1086', pair: '150 392 1010 1086' } };
 })();
 
