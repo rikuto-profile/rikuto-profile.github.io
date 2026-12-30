@@ -126,19 +126,23 @@ const TURN = (() => {
   };
 
   const PAPER = { front: '#fbfaff', side: '#e2deec', under: '#d3cedf', top: '#f0edf7' };
+  const PAGE = 1700;
+  const lay = (d, at) => { let x = 0, y = 0; return d.replace(/([MLQCHVZ])([^MLQCHVZ]*)/g, (_, k, v) => { const q = (v.match(/-?[\d.]+/g) || []).map(Number); if (k === 'Z') return 'Z'; if (k === 'H') q.push(y); if (k === 'V') q.unshift(x); let o = ''; for (let i = 0; i < q.length; i += 2) { [x, y] = [q[i], q[i + 1]]; const p = at(x, y); o += `${i ? ' ' : ''}${n(p[0])} ${n(p[1])}`; } return (k === 'H' || k === 'V' ? 'L' : k) + o; }); };
   const tegami = ({ yaw = 0, talk = 0, pitch = 0, roll = 0, shut = false, wave = 0, swing = 0, dx = 0, dy = 0 } = {}) => {
-    const A = 638, M = 891, t = spin(yaw, pitch, roll), go = (p) => { const q = t(p); return [A + dx + q[0], M + dy + q[1], q[2]]; }, c = cos(yaw), s = sin(yaw);
+    const A = 638, M = 891, t = spin(yaw, pitch, roll), near = (q) => PAGE / (PAGE - q[2]), go = (p) => { const q = t(p), m = near(q); return [A + dx + q[0] * m, M + dy + q[1] * m, q[2]]; }, c = cos(yaw);
     const tube = (d, w) => INKLINE(d, w + LINE * 2) + INKLINE(d, w, '#fbfaff');
-    const hang = (x, y, art, a = 0) => { const p = go([x, y, 0]); return `<g transform="translate(${n(p[0])} ${n(p[1])}) scale(${n(max(.4, c) * 100) / 100} 1) rotate(${n(a / deg)})">${art}</g>`; };
-    const legs = [[-90, swing], [90, -swing]].map(([x, a]) => hang(x, 205, tube('M0 0V64', 27.2), a)).join('');
+    const hang = (x, y, art, a = 0) => { const p = go([x, y, 0]), m = near(t([x, y, 0])); return `<g transform="translate(${n(p[0])} ${n(p[1])}) scale(${n(max(.4, c) * m * 100) / 100} ${n(m * 100) / 100}) rotate(${n(a / deg)})">${art}</g>`; };
+    const legs = [[-90, swing], [90, -swing]].map(([x, a]) => { const q = t([x, 205, 0]), m = near(q); return hang(x, 205, tube(`M0 0V${n((q[1] + 64) / m - q[1])}`, 27.2), a); }).join('');
     const pencil = '<g transform="rotate(-36 130 -156)">' + shape('M108 -244H152V-82L130 -32L108 -82Z', '#ffd04a', LINE) + shape('M108 -244V-266Q130 -282 152 -266V-244Z', '#f07f86', LINE) + shape('M120 -54L130 -32L140 -54Z', INK, 3.2) + '</g>';
     const left = hang(-312, 33, tube('M40 0Q-56 6 -94 94', 42.6), -wave * .6), right = hang(312, 25, pencil + tube('M-44 0Q60 -16 100 -140', 42.6), wave);
     const lash = (q) => shut ? `M${q ? 707 : 569} 812L${q ? 718 : 558} 826M${q ? 692 : 584} 816V834` : `M${q ? 709 : 567} 780L${q ? 720 : 556} 763M${q ? 693 : 583} 774L${q ? 696 : 580} 754`;
     const face = (put, z) => {
-      const o = put(0, 0, z), x = put(1, 0, z), y = put(0, 1, z), m = [x[0] - o[0], x[1] - o[1], y[0] - o[0], y[1] - o[1]].map((v) => +v.toFixed(4));
-      return `<g transform="matrix(${m.join(' ')} ${n(o[0] - m[0] * A - m[2] * M)} ${n(o[1] - m[1] * A - m[3] * M)})">` + shape('M344 696Q362 676 392 676H884Q914 676 932 696L690 944Q638 992 586 944Z', '#ece3fa', LINE)
-        + shape('M868 776C824 744 812 716 832 700C848 688 864 698 868 712C872 698 888 688 904 700C924 716 912 744 868 776Z', '#f07f86', 8.8) + INKLINE(lash(0) + lash(1), 8)
-        + (shut ? lid(584, 806, 20, 19) + lid(692, 806, 20, 19) : eye(586, 804, 19, 29, '#8a5fb8') + eye(690, 804, 19, 29, '#8a5fb8')) + oval(552, 860, 22, 14, '#f49a8c') + oval(724, 860, 22, 14, '#f49a8c') + (talk ? shape(yell(638, 856, 24, 12 + 18 * talk), INK) : INKLINE('M612 854Q638 884 664 854')) + '</g>';
+      const at = (x, y) => put(x - A, y - M, z), warp = (d) => lay(d, at);
+      const set = (x, y, art) => { const o = at(x, y), u = at(x + 10, y), v = at(x, y + 10), m = [u[0] - o[0], u[1] - o[1], v[0] - o[0], v[1] - o[1]].map((q) => +(q / 10).toFixed(4)); return `<g transform="matrix(${m.join(' ')} ${n(o[0] - m[0] * x - m[2] * y)} ${n(o[1] - m[1] * x - m[3] * y)})">${art}</g>`; };
+      return shape(warp('M344 696Q362 676 392 676H884Q914 676 932 696L690 944Q638 992 586 944Z'), '#ece3fa', LINE)
+        + shape(warp('M868 776C824 744 812 716 832 700C848 688 864 698 868 712C872 698 888 688 904 700C924 716 912 744 868 776Z'), '#f07f86', 8.8) + INKLINE(warp(lash(0) + lash(1)), 8)
+        + [[586, 584], [690, 692]].map(([e, l]) => set(e, 804, shut ? lid(l, 806, 20, 19) : eye(e, 804, 19, 29, '#8a5fb8'))).join('') + [552, 724].map((x) => set(x, 860, oval(x, 860, 22, 14, '#f49a8c'))).join('')
+        + (talk ? shape(warp(yell(638, 856, 24, 12 + 18 * talk)), INK) : INKLINE(warp('M612 854Q638 884 664 854')));
     };
     return legs + left + right + box([0, 0, 0], [624, 430, 0], 52, go, PAPER, face, LINE);
   };

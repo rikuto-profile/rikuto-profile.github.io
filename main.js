@@ -114,10 +114,10 @@
       if (q === 1) home(a);
     } else if (kind === 'pick') {
       wings(a, { flap, tilt: 14 * Math.sin(Math.PI * Math.min(1, q * 1.1)) * left ** .4 }, x * left ** 1.2, low + (y - low) * left ** 1.5);
-      if (q === 1) { hide(a); const r = a.el.getBoundingClientRect(), far = innerWidth - r.left + r.width * .3; a.trip = { kind: 'out', from: t, T: cap(330 + far * .34, 460, 780), x: far, y: S.way > 0 ? -30 : -innerHeight * .2, low }; soar(a, t); }
+      if (q === 1) { hide(a); const r = a.el.getBoundingClientRect(), far = innerWidth - r.left + r.width * .3; a.trip = { kind: 'out', turn: a.yaw, from: t, T: cap(330 + far * .34, 460, 780), x: far, y: S.way > 0 ? -30 : -innerHeight * .2, low }; soar(a, t); }
     } else {
       const start = cap(q / .2, 0, 1);
-      wings(a, { flap, tilt: -13 * Math.sin(Math.PI * Math.min(1, q / .5)) + 3 * q, sway: (4 * rock + 7 * Math.min(1, q * 3)) * start, letter: { ...letter, swing: .25 * rock * start } }, x * q ** 1.25, low + (y - low) * (1 - left ** 1.7) + beat * 5 * start);
+      wings(a, { flap, tilt: -13 * Math.sin(Math.PI * Math.min(1, q / .5)) + 3 * q, sway: (4 * rock + 7 * Math.min(1, q * 3)) * start, letter: { ...letter, yaw: a.trip.turn * D * (1 - cap(q / .3, 0, 1)), swing: .25 * rock * start } }, x * q ** 1.25, low + (y - low) * (1 - left ** 1.7) + beat * 5 * start);
       if (q === 1) home(a);
     }
   };
